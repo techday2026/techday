@@ -1,0 +1,105 @@
+{
+  "mode": "internal",
+  "generated_at": "2026-11-26T10:00:00+07:00",
+  "merchant": {
+    "merchant_id": "M00007",
+    "merchant_name": {
+      "value": "Tạp Hóa Sen 007",
+      "source": "data"
+    },
+    "industry": {
+      "value": "retail_convenience",
+      "source": "data"
+    },
+    "scale": {
+      "value": "micro",
+      "source": "data"
+    },
+    "region": {
+      "value": "HN",
+      "source": "data"
+    },
+    "branch_count": {
+      "value": 1,
+      "source": "data"
+    }
+  },
+  "business": {
+    "aov": {
+      "value": 63000,
+      "source": "data"
+    },
+    "monthly_txn": {
+      "value": 535,
+      "source": "data"
+    },
+    "monthly_users": {
+      "value": 228,
+      "source": "data"
+    },
+    "repeat_rate_30d": {
+      "value": 0.446,
+      "source": "data"
+    },
+    "margin_pct": {
+      "value": 0.18,
+      "source": "industry_default"
+    },
+    "peak_hours": {
+      "value": [
+        "17-20"
+      ],
+      "source": "industry_default"
+    },
+    "offpeak_hours": {
+      "value": [
+        "09-11",
+        "13-16"
+      ],
+      "source": "industry_default"
+    }
+  },
+  "customers": {
+    "active": {
+      "value": 210,
+      "source": "data"
+    },
+    "lapsed": {
+      "value": 367,
+      "source": "data"
+    },
+    "dormant": {
+      "value": 416,
+      "source": "data"
+    }
+  },
+  "products": [],
+  "history": {
+    "campaign_count": null,
+    "avg_rr": null,
+    "avg_budget_utilization": null,
+    "last_campaign_end": null
+  },
+  "objective": {
+    "code": "retention_frequency",
+    "raw_text": "khách quen ghé thường xuyên hơn",
+    "match_confidence": 0.9,
+    "alternatives": []
+  },
+  "budget": {
+    "amount": 2000000,
+    "duration_days": 30
+  },
+  "completeness": {
+    "missing_required": [],
+    "missing_recommended": [
+      "margin_pct"
+    ],
+    "filled_by_default": [
+      "margin_pct",
+      "peak_hours",
+      "offpeak_hours"
+    ],
+    "profile_confidence": 0.85
+  }
+}

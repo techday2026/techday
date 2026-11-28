@@ -1,0 +1,263 @@
+{
+  "step": "s4_target",
+  "generated_at": "2026-11-26T21:13:37+07:00",
+  "merchant_id": null,
+  "objective": "increase_aov",
+  "industry": "fnb_restaurant",
+  "estimate_source": "mock",
+  "snapshot_date": "2026-11-25",
+  "location": {
+    "city": "Hồ Chí Minh",
+    "districts": [
+      "Quận 1"
+    ],
+    "source": "declared"
+  },
+  "demographic": null,
+  "area": {
+    "eligible": 128448,
+    "eligible_gps": 84329,
+    "vertical": 7165,
+    "verticals": [
+      "RESTAURANT",
+      "FOOD DELIVERY",
+      "FAST FOOD",
+      "MASS MERCHANT"
+    ]
+  },
+  "segments": {
+    "active": 0,
+    "lapsed": 0,
+    "dormant": 0,
+    "never_vertical": 7165,
+    "never_other": 121283
+  },
+  "options": [
+    {
+      "option_id": "P",
+      "vc_stock": 12924,
+      "expected_rr": 0.083,
+      "demand_expected_redeem_s3": 1072.7,
+      "eligible_segments": [
+        "active",
+        "lapsed",
+        "never_vertical",
+        "dormant",
+        "never_other"
+      ],
+      "targeting": {
+        "narrow": {
+          "segments": [
+            "never_vertical"
+          ],
+          "pool": 4704,
+          "capacity": 235.2,
+          "expected_redeem": 235,
+          "expected_cost": 1411200,
+          "reach_score": 0.11,
+          "segment_detail": [
+            {
+              "segment": "never_vertical",
+              "pool": 4704,
+              "take_rate": 0.05,
+              "capacity": 235.2,
+              "gps_only": true,
+              "sampled": false,
+              "segment_total": 7165
+            }
+          ]
+        },
+        "recommended": {
+          "segments": [
+            "never_vertical",
+            "never_other"
+          ],
+          "pool": 69098,
+          "capacity": 1287.2,
+          "expected_redeem": 1073,
+          "expected_cost": 6436152,
+          "reach_score": 0.6,
+          "segment_detail": [
+            {
+              "segment": "never_vertical",
+              "pool": 7165,
+              "take_rate": 0.05,
+              "capacity": 358.2,
+              "gps_only": false,
+              "sampled": false,
+              "segment_total": 7165
+            },
+            {
+              "segment": "never_other",
+              "pool": 61933,
+              "take_rate": 0.015,
+              "capacity": 929.0,
+              "gps_only": false,
+              "sampled": true,
+              "segment_total": 121283
+            }
+          ]
+        },
+        "broad": {
+          "segments": [
+            "never_vertical",
+            "never_other"
+          ],
+          "pool": 128448,
+          "capacity": 2177.5,
+          "expected_redeem": 1073,
+          "expected_cost": 6436152,
+          "reach_score": 1.0,
+          "segment_detail": [
+            {
+              "segment": "never_vertical",
+              "pool": 7165,
+              "take_rate": 0.05,
+              "capacity": 358.2,
+              "gps_only": false,
+              "sampled": false,
+              "segment_total": 7165
+            },
+            {
+              "segment": "never_other",
+              "pool": 121283,
+              "take_rate": 0.015,
+              "capacity": 1819.2,
+              "gps_only": false,
+              "sampled": false,
+              "segment_total": 121283
+            }
+          ]
+        }
+      },
+      "warnings": []
+    },
+    {
+      "option_id": "S",
+      "vc_stock": 5538,
+      "expected_rr": 0.083,
+      "demand_expected_redeem_s3": 459.7,
+      "eligible_segments": [
+        "active",
+        "lapsed",
+        "never_vertical",
+        "dormant",
+        "never_other"
+      ],
+      "targeting": {
+        "narrow": {
+          "segments": [
+            "never_vertical"
+          ],
+          "pool": 4704,
+          "capacity": 235.2,
+          "expected_redeem": 235,
+          "expected_cost": 1411200,
+          "reach_score": 0.256,
+          "segment_detail": [
+            {
+              "segment": "never_vertical",
+              "pool": 4704,
+              "take_rate": 0.05,
+              "capacity": 235.2,
+              "gps_only": true,
+              "sampled": false,
+              "segment_total": 7165
+            }
+          ]
+        },
+        "recommended": {
+          "segments": [
+            "never_vertical",
+            "never_other"
+          ],
+          "pool": 20054,
+          "capacity": 551.6,
+          "expected_redeem": 460,
+          "expected_cost": 2757924,
+          "reach_score": 0.6,
+          "segment_detail": [
+            {
+              "segment": "never_vertical",
+              "pool": 7165,
+              "take_rate": 0.05,
+              "capacity": 358.2,
+              "gps_only": false,
+              "sampled": false,
+              "segment_total": 7165
+            },
+            {
+              "segment": "never_other",
+              "pool": 12889,
+              "take_rate": 0.015,
+              "capacity": 193.3,
+              "gps_only": false,
+              "sampled": true,
+              "segment_total": 121283
+            }
+          ]
+        },
+        "broad": {
+          "segments": [
+            "never_vertical",
+            "never_other"
+          ],
+          "pool": 128448,
+          "capacity": 2177.5,
+          "expected_redeem": 460,
+          "expected_cost": 2757924,
+          "reach_score": 1.0,
+          "segment_detail": [
+            {
+              "segment": "never_vertical",
+              "pool": 7165,
+              "take_rate": 0.05,
+              "capacity": 358.2,
+              "gps_only": false,
+              "sampled": false,
+              "segment_total": 7165
+            },
+            {
+              "segment": "never_other",
+              "pool": 121283,
+              "take_rate": 0.015,
+              "capacity": 1819.2,
+              "gps_only": false,
+              "sampled": false,
+              "segment_total": 121283
+            }
+          ]
+        }
+      },
+      "warnings": []
+    }
+  ],
+  "warnings": [
+    {
+      "code": "CONSENT_UNVERIFIED",
+      "message": "Đang lọc is_consent = TRUE nhưng chưa xác nhận nghĩa của cột",
+      "impact": "Pool có thể lệch tới ~29%",
+      "fix": "Xác nhận với owner view USER_PROFILE",
+      "workaround": "Chạy tiếp; ghi chú trong Brief"
+    },
+    {
+      "code": "MOCK_SOURCE",
+      "message": "Số khu vực lấy từ aggregate theo quận (snapshot), không query trực tiếp",
+      "impact": "Không lọc được tổ hợp tiêu chí chính xác",
+      "fix": "Chạy --source bq trước khi duyệt thật",
+      "workaround": ""
+    },
+    {
+      "code": "NO_CUSTOMER_DATA",
+      "message": "S1 không có số khách theo recency (thường gặp ở mode external)",
+      "impact": "Mất segment active/lapsed/dormant → objective winback/retention không tính được pool",
+      "fix": "Merchant khai số khách, hoặc chạy mode internal",
+      "workaround": "Objective acquisition/push_new_product vẫn chạy được với segment never_*"
+    }
+  ],
+  "assumptions": [
+    "take_rate theo segment là giả định (knowledge/target.yaml)",
+    "khách của quán (active/lapsed/dormant) giả định nằm trong khu vực quán",
+    "never = user eligible khu vực − khách đã biết của quán"
+  ]
+}

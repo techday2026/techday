@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { checkSession, logout } from './auth'
 import Login from './Login'
+import Workspace from './Workspace'
 
 type AuthState = 'checking' | 'anonymous' | 'authenticated' | 'error'
 
@@ -52,21 +53,7 @@ function App() {
     return <Login onSuccess={() => setAuth('authenticated')} />
   }
 
-  return (
-    <div className="workspace">
-      <header className="topbar">
-        <strong>Promo Advisor</strong>
-        <span className="badge">Dữ liệu mô phỏng</span>
-        <button type="button" className="secondary" onClick={handleLogout}>
-          Đăng xuất
-        </button>
-      </header>
-      <main>
-        <h1>Workspace</h1>
-        <p className="muted">Chat với agent, tool trace và Plan panel sẽ nằm ở đây.</p>
-      </main>
-    </div>
-  )
+  return <Workspace onLogout={handleLogout} onSessionExpired={() => setAuth('anonymous')} />
 }
 
 export default App

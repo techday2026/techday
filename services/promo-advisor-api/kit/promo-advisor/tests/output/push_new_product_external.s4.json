@@ -1,0 +1,175 @@
+{
+  "step": "s4_target",
+  "generated_at": "2026-11-28T13:56:33+07:00",
+  "merchant_id": null,
+  "objective": "push_new_product",
+  "industry": "fnb_cafe_tea",
+  "estimate_source": "mock",
+  "snapshot_date": "2026-11-25",
+  "location": {
+    "city": "Hồ Chí Minh",
+    "districts": [
+      "Quận 1"
+    ],
+    "source": "declared"
+  },
+  "demographic": {
+    "ages": [
+      "[2]. 18 - 22 y/o",
+      "[3]. 23 - 26 y/o"
+    ]
+  },
+  "area": {
+    "eligible": 128448,
+    "eligible_gps": 84329,
+    "vertical": 6879,
+    "verticals": [
+      "COFFEE CHAINS AND MILK TEA",
+      "FOOD DELIVERY",
+      "FAST FOOD"
+    ]
+  },
+  "segments": {
+    "active": 0,
+    "lapsed": 0,
+    "dormant": 0,
+    "never_vertical": 3426,
+    "never_other": 60541
+  },
+  "options": [
+    {
+      "option_id": "A",
+      "vc_stock": 1683,
+      "expected_rr": 0.22,
+      "demand_expected_redeem_s3": 370.3,
+      "eligible_segments": [
+        "active",
+        "lapsed",
+        "never_vertical",
+        "dormant",
+        "never_other"
+      ],
+      "targeting": {
+        "narrow": {
+          "segments": [
+            "never_vertical"
+          ],
+          "pool": 2249,
+          "capacity": 112.5,
+          "expected_redeem": 112,
+          "expected_cost": 1518075,
+          "reach_score": 0.152,
+          "segment_detail": [
+            {
+              "segment": "never_vertical",
+              "pool": 2249,
+              "take_rate": 0.05,
+              "capacity": 112.5,
+              "gps_only": true,
+              "sampled": false,
+              "segment_total": 3426
+            }
+          ]
+        },
+        "recommended": {
+          "segments": [
+            "never_vertical",
+            "never_other"
+          ],
+          "pool": 21627,
+          "capacity": 444.3,
+          "expected_redeem": 370,
+          "expected_cost": 4998510,
+          "reach_score": 0.6,
+          "segment_detail": [
+            {
+              "segment": "never_vertical",
+              "pool": 3426,
+              "take_rate": 0.05,
+              "capacity": 171.3,
+              "gps_only": false,
+              "sampled": false,
+              "segment_total": 3426
+            },
+            {
+              "segment": "never_other",
+              "pool": 18201,
+              "take_rate": 0.015,
+              "capacity": 273.0,
+              "gps_only": false,
+              "sampled": true,
+              "segment_total": 60541
+            }
+          ]
+        },
+        "broad": {
+          "segments": [
+            "never_vertical",
+            "never_other"
+          ],
+          "pool": 63967,
+          "capacity": 1079.4,
+          "expected_redeem": 370,
+          "expected_cost": 4998510,
+          "reach_score": 1.0,
+          "segment_detail": [
+            {
+              "segment": "never_vertical",
+              "pool": 3426,
+              "take_rate": 0.05,
+              "capacity": 171.3,
+              "gps_only": false,
+              "sampled": false,
+              "segment_total": 3426
+            },
+            {
+              "segment": "never_other",
+              "pool": 60541,
+              "take_rate": 0.015,
+              "capacity": 908.1,
+              "gps_only": false,
+              "sampled": false,
+              "segment_total": 60541
+            }
+          ]
+        }
+      },
+      "warnings": []
+    }
+  ],
+  "warnings": [
+    {
+      "code": "CONSENT_UNVERIFIED",
+      "message": "Đang lọc is_consent = TRUE nhưng chưa xác nhận nghĩa của cột",
+      "impact": "Pool có thể lệch tới ~29%",
+      "fix": "Xác nhận với owner view USER_PROFILE",
+      "workaround": "Chạy tiếp; ghi chú trong Brief"
+    },
+    {
+      "code": "MOCK_SOURCE",
+      "message": "Số khu vực lấy từ aggregate theo quận (snapshot), không query trực tiếp",
+      "impact": "Không lọc được tổ hợp tiêu chí chính xác",
+      "fix": "Chạy --source bq trước khi duyệt thật",
+      "workaround": ""
+    },
+    {
+      "code": "DEMOGRAPHIC_ASSUMED_INDEPENDENT",
+      "message": "Lọc demographic {'ages': ['[2]. 18 - 22 y/o', '[3]. 23 - 26 y/o']} bằng share toàn quốc (0.498), giả định độc lập với quận/ngành",
+      "impact": "Pool có thể lệch ±20–30% ở quận có cơ cấu tuổi khác trung bình",
+      "fix": "Chạy --source bq với tiêu chí demographic trong SQL để có số đo trực tiếp",
+      "workaround": ""
+    },
+    {
+      "code": "NO_CUSTOMER_DATA",
+      "message": "S1 không có số khách theo recency (thường gặp ở mode external)",
+      "impact": "Mất segment active/lapsed/dormant → objective winback/retention không tính được pool",
+      "fix": "Merchant khai số khách, hoặc chạy mode internal",
+      "workaround": "Objective acquisition/push_new_product vẫn chạy được với segment never_*"
+    }
+  ],
+  "assumptions": [
+    "take_rate theo segment là giả định (knowledge/target.yaml)",
+    "khách của quán (active/lapsed/dormant) giả định nằm trong khu vực quán",
+    "never = user eligible khu vực − khách đã biết của quán"
+  ]
+}

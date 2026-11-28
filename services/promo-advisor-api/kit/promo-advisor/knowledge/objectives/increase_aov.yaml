@@ -1,0 +1,22 @@
+objective: increase_aov
+label: "Tăng giá trị đơn hàng"
+aliases: ["tăng giá trị đơn", "mua nhiều hơn mỗi lần", "tăng bill", "AOV"]
+kpi: aov_uplift
+required_inputs: [industry, scale, budget, aov]   # AOV bắt buộc: min spend neo theo AOV
+recommended_inputs: [margin_pct]
+voucher_rules:
+  scope: bill
+  types: [fixed_amount, percent_with_cap]   # fixed + min spend cao = rõ ràng "mua thêm X để được giảm Y"
+  min_spend: {min_ratio_to_aov: 1.2, max_ratio_to_aov: 1.5}
+  effective_discount_pct: [0.08, 0.20]      # tính trên min_spend
+  usage_limit_per_user: [1, 3]
+  duration_days: [14, 30]
+eligibility:
+  include_buckets: [active, lapsed, dormant, never]
+  exclude_buckets: []
+scoring_weights: {fit: 0.30, expected_rr: 0.15, reach: 0.10, cost_efficiency: 0.25, budget_fit: 0.10, risk: 0.10}
+warnings:
+  - when: "aov.source == industry_default"
+    message: "Đang dùng AOV trung bình ngành → min spend có thể lệch, nên nhập AOV thật"
+  - when: "min_spend / aov > 1.5"
+    message: "Min spend quá cao so với AOV → RR thấp"

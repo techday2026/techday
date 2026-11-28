@@ -1,0 +1,148 @@
+{
+  "step": "s4_target",
+  "generated_at": "2026-11-28T13:56:33+07:00",
+  "merchant_id": "M00397",
+  "objective": "winback",
+  "industry": "fnb_restaurant",
+  "estimate_source": "mock",
+  "snapshot_date": "2026-11-25",
+  "location": {
+    "city": "Đà Nẵng",
+    "districts": [
+      "Liên Chiểu"
+    ],
+    "source": "mock"
+  },
+  "demographic": null,
+  "area": {
+    "eligible": 64039,
+    "eligible_gps": 38768,
+    "vertical": 1078,
+    "verticals": [
+      "RESTAURANT",
+      "FOOD DELIVERY",
+      "FAST FOOD",
+      "MASS MERCHANT"
+    ]
+  },
+  "segments": {
+    "active": 1196,
+    "lapsed": 2363,
+    "dormant": 2997,
+    "never_vertical": 968,
+    "never_other": 56515
+  },
+  "options": [
+    {
+      "option_id": "A",
+      "vc_stock": 7058,
+      "expected_rr": 0.17,
+      "demand_expected_redeem_s3": 1199.9,
+      "eligible_segments": [
+        "lapsed"
+      ],
+      "targeting": {
+        "narrow": {
+          "segments": [
+            "lapsed"
+          ],
+          "pool": 2363,
+          "capacity": 283.6,
+          "expected_redeem": 284,
+          "expected_cost": 7089000,
+          "reach_score": 0.118,
+          "segment_detail": [
+            {
+              "segment": "lapsed",
+              "pool": 2363,
+              "take_rate": 0.12,
+              "capacity": 283.6,
+              "gps_only": false,
+              "sampled": false,
+              "segment_total": 2363
+            }
+          ]
+        },
+        "recommended": {
+          "segments": [
+            "lapsed"
+          ],
+          "pool": 2363,
+          "capacity": 283.6,
+          "expected_redeem": 284,
+          "expected_cost": 7089000,
+          "reach_score": 0.118,
+          "segment_detail": [
+            {
+              "segment": "lapsed",
+              "pool": 2363,
+              "take_rate": 0.12,
+              "capacity": 283.6,
+              "gps_only": false,
+              "sampled": false,
+              "segment_total": 2363
+            }
+          ]
+        },
+        "broad": {
+          "segments": [
+            "lapsed"
+          ],
+          "pool": 2363,
+          "capacity": 283.6,
+          "expected_redeem": 284,
+          "expected_cost": 7089000,
+          "reach_score": 0.118,
+          "segment_detail": [
+            {
+              "segment": "lapsed",
+              "pool": 2363,
+              "take_rate": 0.12,
+              "capacity": 283.6,
+              "gps_only": false,
+              "sampled": false,
+              "segment_total": 2363
+            }
+          ]
+        }
+      },
+      "warnings": [
+        {
+          "code": "CAPACITY_LT_DEMAND",
+          "message": "Cả tệp rộng nhất chỉ hấp thụ ~284 lượt < expected redeem 1200",
+          "impact": "Budget không tiêu hết; expected_redeem thật bị chặn bởi tệp",
+          "fix": "Giảm stock xuống ≤ 1668 (S3) hoặc mở rộng khu vực",
+          "workaround": "Dùng expected_redeem của S4 (đã chặn theo capacity) cho Brief"
+        },
+        {
+          "code": "POOL_LT_STOCK",
+          "message": "Pool 2363 < stock 7058",
+          "impact": "Phát không hết voucher",
+          "fix": "Giảm stock hoặc mở rộng khu vực",
+          "workaround": ""
+        }
+      ]
+    }
+  ],
+  "warnings": [
+    {
+      "code": "CONSENT_UNVERIFIED",
+      "message": "Đang lọc is_consent = TRUE nhưng chưa xác nhận nghĩa của cột",
+      "impact": "Pool có thể lệch tới ~29%",
+      "fix": "Xác nhận với owner view USER_PROFILE",
+      "workaround": "Chạy tiếp; ghi chú trong Brief"
+    },
+    {
+      "code": "MOCK_SOURCE",
+      "message": "Số khu vực lấy từ aggregate theo quận (snapshot), không query trực tiếp",
+      "impact": "Không lọc được tổ hợp tiêu chí chính xác",
+      "fix": "Chạy --source bq trước khi duyệt thật",
+      "workaround": ""
+    }
+  ],
+  "assumptions": [
+    "take_rate theo segment là giả định (knowledge/target.yaml)",
+    "khách của quán (active/lapsed/dormant) giả định nằm trong khu vực quán",
+    "never = user eligible khu vực − khách đã biết của quán"
+  ]
+}

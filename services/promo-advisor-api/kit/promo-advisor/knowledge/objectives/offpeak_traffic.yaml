@@ -1,0 +1,23 @@
+objective: offpeak_traffic
+label: "Lấp khung giờ vắng khách"
+aliases: ["giờ vắng", "giờ thấp điểm", "kéo khách buổi trưa", "off-peak", "happy hour"]
+kpi: offpeak_gmv_share
+required_inputs: [industry, scale, budget]
+recommended_inputs: [offpeak_hours, aov, margin_pct]
+voucher_rules:
+  scope: bill
+  types: [percent_with_cap, fixed_amount]
+  time_window: "bắt buộc giới hạn trong offpeak_hours"
+  min_spend: {max_ratio_to_aov: 1.0}
+  effective_discount_pct: [0.10, 0.25]
+  usage_limit_per_user: [1, 4]
+  duration_days: [14, 45]
+eligibility:
+  include_buckets: [active, lapsed, dormant, never]
+  exclude_buckets: []
+scoring_weights: {fit: 0.25, expected_rr: 0.20, reach: 0.10, cost_efficiency: 0.25, budget_fit: 0.10, risk: 0.10}
+warnings:
+  - when: "offpeak_hours.source == industry_default"
+    message: "Khung giờ vắng đang theo mặc định ngành, nên xác nhận với giờ thực tế của quán"
+  - when: "time_window overlaps peak_hours"
+    message: "Khung áp dụng chồng giờ cao điểm → trợ giá cho đơn vốn đã có"

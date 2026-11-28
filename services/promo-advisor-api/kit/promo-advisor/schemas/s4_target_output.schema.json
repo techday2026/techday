@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "s4_target_output.schema.json",
+  "title": "Target (output Skill 4 → input Skill 5 Brief và tool 4 tạo campaign)",
+  "type": "object",
+  "required": ["step", "objective", "estimate_source", "location", "segments", "options", "warnings", "assumptions"],
+  "properties": {
+    "step": { "const": "s4_target" },
+    "merchant_id": { "type": ["string", "null"] },
+    "objective": { "type": "string" },
+    "industry": { "type": "string" },
+    "estimate_source": { "enum": ["mock", "bq"] },
+    "snapshot_date": { "type": ["string", "null"], "description": "creation_date của view USER_PROFILE" },
+    "location": {
+      "type": "object",
+      "properties": {
+        "city": { "type": "string" },
+        "districts": { "type": ["array", "null"], "items": { "type": "string" } },
+        "source": { "enum": ["declared", "mock", "data", "region_fallback"] }
+      }
+    },
+    "demographic": { "type": ["object", "null"] },
+    "area": { "type": "object", "description": "User eligible của khu vực (đã qua base_filter của target.yaml)" },
+    "segments": {
+      "type": "object",
+      "description": "Pool theo segment, chưa áp eligibility",
+      "properties": {
+        "active": { "type": "integer" }, "lapsed": { "type": "integer" }, "dormant": { "type": "integer" },
+        "never_vertical": { "type": "integer" }, "never_other": { "type": "integer" }
+      }
+    },
+    "options": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["option_id", "warnings"],
+        "properties": {
+          "option_id": { "type": "string" },
+          "vc_stock": { "type": "integer" },
+          "expected_rr": { "type": "number" },
+          "demand_expected_redeem_s3": { "type": "number" },
+          "targeting": {
+            "type": "object",
+            "properties": {
+              "narrow":      { "$ref": "#/$defs/target_set" },
+              "recommended": { "$ref": "#/$defs/target_set" },
+              "broad":       { "$ref": "#/$defs/target_set" }
+            }
+          },
+          "warnings": { "type": "array", "items": { "$ref": "#/$defs/warning" } }
+        }
+      }
+    },
+    "warnings": { "type": "array", "items": { "$ref": "#/$defs/warning" } },
+    "assumptions": { "type": "array", "items": { "type": "string" } }
+  },
+  "$defs": {
+    "target_set": {
+      "type": "object",
+      "required": ["segments", "pool", "capacity", "expected_redeem", "expected_cost", "reach_score"],
+      "properties": {
+        "segments": { "type": "array", "items": { "type": "string" } },
+        "pool": { "type": "integer" },
+        "capacity": { "type": "number", "description": "Σ pool × take_rate × usage_limit" },
+        "expected_redeem": { "type": "integer", "description": "min(stock × expected_rr, capacity)" },
+        "expected_cost": { "type": "integer" },
+        "reach_score": { "type": "number", "minimum": 0, "maximum": 1, "description": "Trả lại S3 làm thành phần reach" },
+        "segment_detail": { "type": "array" }
+      }
+    },
+    "warning": {
+      "type": "object",
+      "required": ["code", "message", "fix"],
+      "properties": {
+        "code": { "type": "string" }, "message": { "type": "string" }, "impact": { "type": "string" },
+        "fix": { "type": "string" }, "workaround": { "type": "string" }
+      }
+    }
+  }
+}

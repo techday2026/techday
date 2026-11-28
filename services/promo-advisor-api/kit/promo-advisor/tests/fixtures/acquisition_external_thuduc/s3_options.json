@@ -1,0 +1,27 @@
+{
+  "objective": "acquisition_new_user",
+  "options": [
+    {
+      "option_id": "A",
+      "voucher_type": "fixed_amount",
+      "voucher_scope": "bill",
+      "effective_discount": 20000,
+      "vc_stock": 2000,
+      "expected_rr": 0.2,
+      "usage_limit_per_user": 1,
+      "eligibility": {
+        "include_buckets": [
+          "never",
+          "dormant"
+        ],
+        "exclude_buckets": [
+          "active",
+          "lapsed"
+        ]
+      },
+      "discount_amount": 20000,
+      "min_spend": 70000,
+      "duration_days": 30
+    }
+  ]
+}

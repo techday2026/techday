@@ -1,0 +1,2 @@
+campaign_id,industry,scale,objective,voucher_type,effective_discount,min_spend,merchant_aov,vc_stock,planned_budget,duration_days,forecast_redeems,source
+REPLAY_BM_01,fnb_restaurant,micro,increase_aov,fixed_amount,6005,42000,35000,18462,10000000,14,1532,mock

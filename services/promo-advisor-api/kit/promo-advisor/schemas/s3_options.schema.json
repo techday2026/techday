@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "s3_options.schema.json",
+  "title": "Voucher options (output Skill 3 → input Skill 4)",
+  "description": "Hợp đồng tối thiểu S4 cần từ S3. S3 có thể xuất thêm field (score, confidence...), S4 bỏ qua field không dùng. Công thức theo knowledge/common.yaml voucher_math.",
+  "type": "object",
+  "required": ["options"],
+  "properties": {
+    "objective": { "type": "string" },
+    "options": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["option_id", "voucher_type", "effective_discount", "vc_stock", "expected_rr"],
+        "properties": {
+          "option_id":            { "type": "string" },
+          "voucher_type":         { "enum": ["percent_with_cap", "fixed_amount"] },
+          "voucher_scope":        { "enum": ["bill", "product"] },
+          "discount_pct":         { "type": ["number", "null"] },
+          "discount_amount":      { "type": ["number", "null"] },
+          "cap_amount":           { "type": ["number", "null"] },
+          "min_spend":            { "type": ["number", "null"] },
+          "effective_discount":   { "type": "number", "description": "VND giảm thực tế / lượt" },
+          "vc_stock":             { "type": "integer", "description": "Số voucher phát hành" },
+          "expected_rr":          { "type": "number", "description": "VC_REDEEM / VC_STOCK dự kiến (định nghĩa project)" },
+          "usage_limit_per_user": { "type": ["integer", "array"] },
+          "duration_days":        { "type": "integer" },
+          "time_window":          { "type": ["string", "null"] },
+          "eligibility": {
+            "type": "object",
+            "description": "Copy từ playbook objective; S4 áp dụng để tính pool. Không có thì S4 lấy từ knowledge/objectives/<objective>.yaml",
+            "properties": {
+              "include_buckets": { "type": "array", "items": { "enum": ["active", "lapsed", "dormant", "never"] } },
+              "exclude_buckets": { "type": "array", "items": { "enum": ["active", "lapsed", "dormant", "never"] } }
+            }
+          }
+        }
+      }
+    }
+  }
+}

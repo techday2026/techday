@@ -1,0 +1,28 @@
+{
+  "objective": "retention_frequency",
+  "options": [
+    {
+      "option_id": "A",
+      "voucher_type": "percent_with_cap",
+      "voucher_scope": "bill",
+      "effective_discount": 6300,
+      "vc_stock": 907,
+      "expected_rr": 0.35,
+      "usage_limit_per_user": 3,
+      "eligibility": {
+        "include_buckets": [
+          "active"
+        ],
+        "exclude_buckets": [
+          "lapsed",
+          "dormant",
+          "never"
+        ]
+      },
+      "discount_pct": 0.1,
+      "cap_amount": 10000,
+      "min_spend": 60000,
+      "duration_days": 30
+    }
+  ]
+}

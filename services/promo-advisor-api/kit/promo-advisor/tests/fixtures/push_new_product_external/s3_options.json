@@ -1,0 +1,26 @@
+{
+  "objective": "push_new_product",
+  "options": [
+    {
+      "option_id": "A",
+      "voucher_type": "percent_with_cap",
+      "voucher_scope": "product",
+      "effective_discount": 13500,
+      "vc_stock": 1683,
+      "expected_rr": 0.22,
+      "usage_limit_per_user": 1,
+      "eligibility": {
+        "include_buckets": [
+          "active",
+          "lapsed",
+          "dormant",
+          "never"
+        ],
+        "exclude_buckets": []
+      },
+      "discount_pct": 0.3,
+      "cap_amount": 15000,
+      "duration_days": 21
+    }
+  ]
+}
