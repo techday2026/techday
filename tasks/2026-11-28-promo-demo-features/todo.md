@@ -1,0 +1,9 @@
+- [x] Per-draft simulation and regression tests
+- [x] Campaign controls and persistence tests
+- [x] UI controls, hourly statistics and tests
+- [x] Agent integration, full verification and review
+- [x] Landing copy, chart axes and campaign ID alignment
+- [x] Campaign list/detail URLs, login return, Back/Forward regression coverage
+- [x] Remove Chat tiếp and campaign session toolbar; align revenue and consent controls
+- [x] Split only daily usage/suggestions; use full width for remaining sections
+- [ ] Visual browser inspection (browser host unavailable)
