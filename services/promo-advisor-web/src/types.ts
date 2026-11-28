@@ -151,6 +151,20 @@ export type Draft = {
   brief_markdown: string
 }
 
+// GET /api/v1/drafts/{id}: the draft with what the agent put in it.
+export type DraftFull = Draft & {
+  conversation_id: string
+  decision_note?: string | null
+  payload: {
+    plan_inputs: { objective: string; budget_vnd: number; days: number | null; industry?: string }
+    option: VoucherOption
+    secondary: VoucherOption | null
+    target_set: TargetSetName
+    target: TargetSet
+    warnings: Warning[]
+  }
+}
+
 export type PanelState = {
   industry_resolution: IndustryResolution | null
   benchmark: Benchmark | null

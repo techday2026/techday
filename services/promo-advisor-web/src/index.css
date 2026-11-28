@@ -3413,3 +3413,79 @@ a.button-like:focus-visible {
     flex-wrap: wrap;
   }
 }
+
+/* Draft detail */
+.draft-brief {
+  margin-top: var(--space-4);
+}
+.draft-brief summary {
+  cursor: pointer;
+  color: var(--primary);
+  font-size: 14px;
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+}
+.campaign .card > h3 {
+  margin-top: var(--space-4);
+}
+
+/* "⋯" row menu */
+.row-menu {
+  position: relative;
+  justify-self: end;
+}
+button.icon-only {
+  min-width: 36px;
+  padding: 0;
+  font-size: 18px;
+  line-height: 1;
+}
+.row-menu-pop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 20;
+  min-width: 180px;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-1);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+}
+.row-menu-pop > button,
+.row-menu-pop > a {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-3);
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 400;
+  text-align: left;
+  text-decoration: none;
+}
+.row-menu-pop > button:hover,
+.row-menu-pop > a:hover,
+.row-menu-pop > button:focus-visible,
+.row-menu-pop > a:focus-visible {
+  background: var(--subtle);
+  outline: none;
+}
+.data-row {
+  grid-template-columns: minmax(200px, 1fr) minmax(0, 1.6fr) auto;
+}
+@media (max-width: 1100px) {
+  .data-row {
+    grid-template-columns: 1fr auto;
+  }
+  .data-row .used-by {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}

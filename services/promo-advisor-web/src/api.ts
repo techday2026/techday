@@ -1,5 +1,5 @@
 import { API_BASE_URL } from './config'
-import type { AgentEvent, CampaignSummary, CampaignView, Catalog, Conversation, ConversationSummary, DataInfo, DataTable, Draft, KnowledgeConfig } from './types'
+import type { AgentEvent, CampaignSummary, CampaignView, DraftFull, Catalog, Conversation, ConversationSummary, DataInfo, DataTable, Draft, KnowledgeConfig } from './types'
 
 const API = `${API_BASE_URL}/api/v1`
 
@@ -72,6 +72,10 @@ export async function getDataCsv(name: string): Promise<string> {
   if (res.status === 401) throw new UnauthorizedError('not authenticated')
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   return res.text()
+}
+
+export async function getDraft(draftId: string): Promise<DraftFull> {
+  return json(await fetch(`${API}/drafts/${encodeURIComponent(draftId)}`, { credentials: 'same-origin' }))
 }
 
 export async function decideDraft(draftId: string, decision: 'approve' | 'reject'): Promise<Draft> {

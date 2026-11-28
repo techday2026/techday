@@ -117,6 +117,66 @@ function FieldRow({ f, draft, setDraft, busy }: { f: ConfigField; draft: Draft; 
 
 const API_BASE = '/api/v1'
 
+// "⋯" menu of one data table: view, download, import, and reset when it was imported.
+function RowMenu({ t, busy, onView, onImport, onReset }: { t: DataTableInfo; busy: boolean; onView: () => void; onImport: () => void; onReset: () => void }) {
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: PointerEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('pointerdown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  const act = (fn: () => void) => () => {
+    setOpen(false)
+    fn()
+  }
+  return (
+    <div className="row-menu" ref={rootRef}>
+      <button
+        type="button"
+        className="secondary small icon-only"
+        aria-label={`Thao tác bảng ${t.name}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        disabled={busy}
+        onClick={() => setOpen((o) => !o)}
+      >
+        {busy ? '…' : '⋯'}
+      </button>
+      {open && (
+        <div className="row-menu-pop" role="menu" aria-label={`Bảng ${t.name}`}>
+          <button type="button" role="menuitem" onClick={act(onView)}>
+            Xem
+          </button>
+          <a role="menuitem" href={`${API_BASE}/data/${encodeURIComponent(t.name)}/csv`} download={`${t.name}.csv`} onClick={() => setOpen(false)}>
+            Tải CSV
+          </a>
+          <button type="button" role="menuitem" onClick={act(onImport)}>
+            Import CSV
+          </button>
+          {t.source === 'import' && (
+            <button type="button" role="menuitem" onClick={act(onReset)}>
+              Khôi phục từ kit
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function DataTab({ onSessionExpired }: { onSessionExpired: () => void }) {
   const [info, setInfo] = useState<DataInfo | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
@@ -213,22 +273,7 @@ function DataTab({ onSessionExpired }: { onSessionExpired: () => void }) {
                 </span>
               ))}
             </div>
-            <div className="data-actions" role="group" aria-label={`Bảng ${t.name}`}>
-              {t.source === 'import' && (
-                <button type="button" className="link" disabled={busy !== null} onClick={() => reset(t)}>
-                  Khôi phục từ kit
-                </button>
-              )}
-              <button type="button" className="secondary small" onClick={() => setViewing(t.name)}>
-                Xem
-              </button>
-              <a className="button-like" href={`${API_BASE}/data/${encodeURIComponent(t.name)}/csv`} download={`${t.name}.csv`}>
-                Tải CSV
-              </a>
-              <button type="button" className="secondary small" disabled={busy !== null} onClick={() => pick(t)}>
-                {busy === t.name ? 'Đang ghi…' : 'Import CSV'}
-              </button>
-            </div>
+            <RowMenu t={t} busy={busy === t.name} onView={() => setViewing(t.name)} onImport={() => pick(t)} onReset={() => reset(t)} />
           </li>
         ))}
       </ul>

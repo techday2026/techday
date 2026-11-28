@@ -93,6 +93,30 @@ beforeEach(() => {
       const rows = serverState.campaign ? [{ ...SUMMARY, status: serverState.campaign.status }] : []
       return Promise.resolve(json(200, [...rows, ENDED_ROW, PENDING_ROW, { ...PENDING_ROW, draft_id: 'DRAFT-8', status: 'rejected', merchant_name: 'Quán bị từ chối' }]))
     }
+    if (url.endsWith('/drafts/DRAFT-7')) {
+      return Promise.resolve(
+        json(200, {
+          ...DRAFT,
+          draft_id: 'DRAFT-7',
+          conversation_id: 'old7',
+          brief_markdown: '# Bản nháp campaign',
+          payload: {
+            plan_inputs: { objective: 'increase_aov', budget_vnd: 10_000_000, days: 14 },
+            option: PLAN_STATE.plan!.primary,
+            secondary: null,
+            target_set: 'recommended',
+            target: PLAN_STATE.target!.options[0].targeting.recommended,
+            warnings: [{ code: 'LIABILITY_HIGH', message: 'x' }],
+          },
+        }),
+      )
+    }
+    if (url.endsWith('/drafts/DRAFT-7/approve')) {
+      return Promise.resolve(json(200, { ...DRAFT, draft_id: 'DRAFT-7', status: 'approved', decided_by: 'human' }))
+    }
+    if (url.includes('/conversations/old7/campaign?')) {
+      return Promise.resolve(json(200, { ...CAMPAIGN_DAY7, campaign: { ...RUNNING, draft_id: 'DRAFT-7' } }))
+    }
     if (url.endsWith('/conversations/old7')) {
       return Promise.resolve(json(200, { id: 'old7', state: { ...PLAN_STATE, draft: { ...DRAFT, draft_id: 'DRAFT-7' } }, transcript: [] }))
     }
@@ -289,19 +313,42 @@ describe('Chương trình screen', () => {
     expect(await screen.findByRole('list', { name: 'Danh sách chương trình' })).toBeInTheDocument()
   })
 
-  it('lists drafts awaiting approval and opens them at the review step', async () => {
+  it('opens a draft in its own detail: plan in plain words, approve, or continue in the chat', async () => {
     render(<Workspace onLogout={() => {}} onSessionExpired={() => {}} />)
     fireEvent.click(await screen.findByRole('button', { name: /^Chương trình/ }))
     const tabs = within(await screen.findByRole('tablist', { name: 'Lọc theo trạng thái' }))
     fireEvent.click(await tabs.findByRole('tab', { name: 'Chờ duyệt 1' }))
-    const list = within(screen.getByRole('list', { name: 'Danh sách chương trình' }))
-    const row = list.getByRole('button', { name: /Tiệm cơm Gió/ })
+    const row = within(screen.getByRole('list', { name: 'Danh sách chương trình' })).getByRole('button', { name: /Tiệm cơm Gió/ })
     expect(row).toHaveTextContent('Bản nháp tạo')
-    expect(row).toHaveTextContent('Chờ duyệt')
     fireEvent.click(row)
+
+    // the draft's own view, still on the Chương trình screen
+    const detail = (await screen.findByRole('heading', { level: 2, name: 'Giảm 6.000đ cho đơn từ 42.000đ' })).closest('section')!
+    expect(within(detail).getByText('Chờ duyệt')).toBeInTheDocument()
+    expect(within(detail).getByText(/nhắm tới khoảng 69.100 người/)).toBeInTheDocument()
+    expect(within(detail).getByText(/Nếu khách dùng nhiều hơn dự kiến/)).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: /Mô tả quán/ })).not.toBeInTheDocument()
+
+    // "Chat tiếp" opens the conversation that made the draft
+    fireEvent.click(within(detail).getAllByRole('button', { name: 'Chat tiếp' })[0])
     await vi.waitFor(() => expect(localStorage.getItem('promo-advisor:conversation')).toBe('old7'))
-    // the plan opens at ③ with the human-only approve buttons
-    expect(await screen.findByRole('group', { name: 'Duyệt kế hoạch' })).toBeInTheDocument()
+    expect(await screen.findByRole('separator')).toBeInTheDocument() // the chat | panel split is back
+  })
+
+  it('approving a draft from its detail opens the campaign it started', async () => {
+    render(<Workspace onLogout={() => {}} onSessionExpired={() => {}} />)
+    fireEvent.click(await screen.findByRole('button', { name: /^Chương trình/ }))
+    const tabs = within(await screen.findByRole('tablist', { name: 'Lọc theo trạng thái' }))
+    fireEvent.click(await tabs.findByRole('tab', { name: 'Chờ duyệt 1' }))
+    fireEvent.click(within(screen.getByRole('list', { name: 'Danh sách chương trình' })).getByRole('button', { name: /Tiệm cơm Gió/ }))
+    const approve = within(await screen.findByRole('group', { name: 'Duyệt kế hoạch' }))
+    fireEvent.click(approve.getByRole('button', { name: 'Duyệt' }))
+    await vi.waitFor(() => expect(calls('/drafts/DRAFT-7/approve')).toHaveLength(1))
+    expect(await screen.findByRole('heading', { name: 'Trợ lý đề xuất' })).toBeInTheDocument()
+    expect(localStorage.getItem('promo-advisor:conversation')).toBe('old7')
+    expect(calls('/conversations/old7/campaign?').at(-1)![0]).toContain('draft_id=DRAFT-7')
+    // and the dashboard offers to continue in the chat too
+    expect(screen.getByRole('button', { name: 'Chat tiếp' })).toBeInTheDocument()
   })
 
   it('explains how to start a campaign when none has run', async () => {
@@ -455,20 +502,27 @@ describe('Cấu hình page', () => {
     const { container } = render(<ConfigPage onLogout={() => {}} onSessionExpired={() => {}} />)
     fireEvent.click(await screen.findByRole('tab', { name: /^Dữ liệu/ }))
     const pane = within(screen.getByRole('tabpanel', { name: 'Dữ liệu' }))
-    const row = within(await pane.findByRole('group', { name: 'Bảng merchant_location' }))
+    const menuButton = await pane.findByRole('button', { name: 'Thao tác bảng merchant_location' })
     expect(pane.getByText('suggest_target')).toBeInTheDocument()
-    expect(row.getByRole('link', { name: 'Tải CSV' })).toHaveAttribute('href', '/api/v1/data/merchant_location/csv')
+    const openMenu = () => {
+      fireEvent.click(pane.getByRole('button', { name: 'Thao tác bảng merchant_location' }))
+      return within(screen.getByRole('menu', { name: 'Bảng merchant_location' }))
+    }
+    expect(menuButton).toHaveAttribute('aria-haspopup', 'menu')
+    expect(openMenu().getByRole('menuitem', { name: 'Tải CSV' })).toHaveAttribute('href', '/api/v1/data/merchant_location/csv')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
 
     const input = container.querySelector('input[type="file"]') as HTMLInputElement
-    fireEvent.click(row.getByRole('button', { name: 'Import CSV' }))
+    fireEvent.click(openMenu().getByRole('menuitem', { name: 'Import CSV' }))
     fireEvent.change(input, { target: { files: [new File(['bad,header\n'], 'x.csv', { type: 'text/csv' })] } })
     expect(await pane.findByText(/thiếu cột city/)).toBeInTheDocument()
 
-    fireEvent.click(row.getByRole('button', { name: 'Import CSV' }))
+    fireEvent.click(openMenu().getByRole('menuitem', { name: 'Import CSV' }))
     fireEvent.change(input, { target: { files: [new File(['merchant_id,city,district,location_source\nM1,HN,Cầu Giấy,declared\n'], 'loc.csv', { type: 'text/csv' })] } })
     expect(await pane.findByText('✓ Đã import loc.csv vào merchant_location.')).toBeInTheDocument()
     expect(imported).toContain('M1,HN,Cầu Giấy')
-    expect(within(pane.getByRole('group', { name: 'Bảng merchant_location' })).getByRole('button', { name: 'Khôi phục từ kit' })).toBeInTheDocument()
+    expect(openMenu().getByRole('menuitem', { name: 'Khôi phục từ kit' })).toBeInTheDocument()
     expect(confirm).toHaveBeenCalledTimes(2)
     confirm.mockRestore()
   })

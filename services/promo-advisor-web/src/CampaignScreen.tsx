@@ -23,6 +23,7 @@ type Props = {
   onSessionExpired: () => void
   onPlanNew: (days: number) => void
   onBack: () => void
+  onChat: () => void
   // Latest agent message: shown under the adjust box after the owner asks for a change here.
   lastReply: { id: number; text: string; pending?: boolean; error?: string } | null
 }
@@ -233,6 +234,9 @@ export default function CampaignScreen(props: Props) {
           <h2 id="camp-h">{ended ? fill(cs.ended_title, { days: view.duration_days }) : 'Chương trình đang theo dõi'}</h2>
           <span className={`status-pill ${view.campaign.status}`}>{c.campaign_status[view.campaign.status]}</span>
           <span className="topbar-spacer" />
+          <button type="button" className="secondary small" onClick={props.onChat}>
+            Chat tiếp
+          </button>
           {!ended && (
             <div className="day-step" role="group" aria-label="Ngày đang xem">
               <button type="button" className="secondary small" aria-label="Ngày trước" disabled={view.day <= 1} onClick={() => setDay(view.day - 1)}>

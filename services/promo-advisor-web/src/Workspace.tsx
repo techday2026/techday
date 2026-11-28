@@ -11,6 +11,7 @@ import {
 } from './api'
 import CampaignList from './CampaignList'
 import CampaignScreen from './CampaignScreen'
+import DraftDetail from './DraftDetail'
 import Chat, { SAMPLE_PROMPT, type ChatMessage, type ChipRow } from './Chat'
 import { fill, industryNoun } from './copy'
 import DataViewer from './DataViewer'
@@ -152,6 +153,16 @@ function Workspace({ onLogout, onSessionExpired }: Props) {
   const [campaignDetail, setCampaignDetail] = useState(false)
   // which campaign of the open conversation the dashboard shows (null = its current one)
   const [campaignDraft, setCampaignDraft] = useState<string | null>(null)
+  // a draft opened from the list (its own detail view, any conversation)
+  const [draftView, setDraftView] = useState<string | null>(null)
+
+  // "Chat tiếp": the conversation that made this draft or campaign, in the chat.
+  function chatIn(cid: string) {
+    setDraftView(null)
+    setCampaignDetail(false)
+    if (cid !== conversationId) openConversation(cid)
+    else setScreen('plan')
+  }
   const [formOpen, setFormOpen] = useState(false)
   const [decided, setDecided] = useState<Decided>(NO_DECISIONS)
   const [ages, setAges] = useState<string[]>([])
@@ -483,6 +494,7 @@ function Workspace({ onLogout, onSessionExpired }: Props) {
         onScreen={(s) => {
           setScreen(s)
           setCampaignDetail(false)
+          setDraftView(null)
         }}
         campaignRunning={panel.campaign != null}
         internal={internal}
@@ -548,7 +560,32 @@ function Workspace({ onLogout, onSessionExpired }: Props) {
                 Phiên mới
               </button>
             </div>
-            {shownScreen === 'campaign' && uiCfg && !campaignDetail ? (
+            {shownScreen === 'campaign' && uiCfg && draftView ? (
+              <section className="plan" aria-label="Bản nháp">
+                <DraftDetail
+                  key={draftView}
+                  draftId={draftView}
+                  cfg={uiCfg}
+                  onBack={() => setDraftView(null)}
+                  onChat={chatIn}
+                  onSessionExpired={onSessionExpired}
+                  onDecided={(d, decision) => {
+                    if (d.conversation_id === conversationId) {
+                      // keep the open conversation's panel in step (draft status, new campaign)
+                      getConversation(d.conversation_id)
+                        .then((conv) => dispatch({ type: 'patch', patch: { draft: conv.state.draft, campaign: conv.state.campaign ?? null } }))
+                        .catch((err: unknown) => console.error('reload after decision', err))
+                    }
+                    if (decision !== 'approve') return
+                    // approved: show the campaign it started
+                    if (d.conversation_id !== conversationId) openConversation(d.conversation_id, true)
+                    setDraftView(null)
+                    setCampaignDraft(d.draft_id)
+                    setCampaignDetail(true)
+                  }}
+                />
+              </section>
+            ) : shownScreen === 'campaign' && uiCfg && !campaignDetail ? (
               <section className="plan" aria-label="Chương trình">
                 <CampaignList
                   cfg={uiCfg}
@@ -556,9 +593,7 @@ function Workspace({ onLogout, onSessionExpired }: Props) {
                   onSessionExpired={onSessionExpired}
                   onOpen={(row) => {
                     if (row.kind === 'draft') {
-                      // a draft is decided at the review step of its plan
-                      if (row.conversation_id !== conversationId) openConversation(row.conversation_id)
-                      else setScreen('plan')
+                      setDraftView(row.draft_id)
                       return
                     }
                     if (row.conversation_id !== conversationId) openConversation(row.conversation_id, true)
@@ -573,6 +608,7 @@ function Workspace({ onLogout, onSessionExpired }: Props) {
                   key={`${conversationId ?? 'none'}|${campaignDraft ?? 'current'}`}
                   draftId={campaignDraft}
                   onBack={() => setCampaignDetail(false)}
+                  onChat={() => conversationId && chatIn(conversationId)}
                   conversationId={conversationId}
                   state={panel}
                   cfg={uiCfg}
