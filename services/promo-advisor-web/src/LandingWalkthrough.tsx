@@ -1,7 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from './Link'
 import { ROUTES } from './router'
 import UsageChart from './UsageChart'
+
+const STEP_DURATION = 8000
 
 const STEPS = [
   { title: 'Nhập thông tin quán', description: 'Cho biết quán bán gì, ở đâu, mục tiêu, ngân sách và thời gian chạy.', screen: 'Chat · Thông tin đầu vào' },
@@ -70,11 +72,64 @@ function SampleScreen({ step }: { step: number }) {
 }
 
 export default function LandingWalkthrough() {
-  const [step, setStep] = useState(0)
-  return <div className="walkthrough">
+  const root = useRef<HTMLDivElement>(null)
+  const [timeline, setTimeline] = useState({ step: 0, elapsed: 0 })
+  const { step, elapsed } = timeline
+  const [playing, setPlaying] = useState(() => !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+  const [visible, setVisible] = useState(() => typeof IntersectionObserver === 'undefined')
+  const [tabVisible, setTabVisible] = useState(() => document.visibilityState !== 'hidden')
+  const finished = step === STEPS.length - 1
+  const advancing = playing && visible && tabVisible && !finished
+
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined' || !root.current) return
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting && entry.intersectionRatio >= 0.25), { threshold: 0.25 })
+    observer.observe(root.current)
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    const preference = window.matchMedia?.('(prefers-reduced-motion: reduce)')
+    const onMotionChange = () => { if (preference?.matches) setPlaying(false) }
+    const onVisibilityChange = () => setTabVisible(document.visibilityState !== 'hidden')
+    preference?.addEventListener('change', onMotionChange)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => {
+      preference?.removeEventListener('change', onMotionChange)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!advancing) return
+    let previous = Date.now()
+    const timer = window.setInterval(() => {
+      const now = Date.now()
+      const delta = now - previous
+      previous = now
+      setTimeline(current => current.elapsed + delta >= STEP_DURATION
+        ? { step: Math.min(current.step + 1, STEPS.length - 1), elapsed: 0 }
+        : { ...current, elapsed: current.elapsed + delta })
+    }, 100)
+    return () => window.clearInterval(timer)
+  }, [advancing, step])
+
+  function selectStep(next: number) {
+    setPlaying(false)
+    setTimeline({ step: next, elapsed: 0 })
+  }
+
+  function togglePlayback() {
+    if (finished) {
+      setTimeline({ step: 0, elapsed: 0 })
+      setPlaying(true)
+    } else setPlaying(value => !value)
+  }
+
+  return <div className="walkthrough" ref={root}>
     <ol className="walkthrough-steps" aria-label="Các bước tạo và theo dõi chương trình">
       {STEPS.map((item, i) => <li key={item.title}>
-        <button type="button" aria-current={step === i ? 'step' : undefined} aria-controls="walkthrough-preview" onClick={() => setStep(i)}>
+        <button type="button" aria-current={step === i ? 'step' : undefined} aria-controls="walkthrough-preview" onClick={() => selectStep(i)}>
           <span className="walkthrough-step-number" aria-hidden="true">{i + 1}</span>
           <span><strong>{item.title}</strong><span className="walkthrough-step-description">{item.description}</span></span>
         </button>
@@ -82,11 +137,23 @@ export default function LandingWalkthrough() {
     </ol>
     <div className="frame walkthrough-preview" id="walkthrough-preview" role="region" aria-label={STEPS[step].title}>
       <div className="frame-bar"><span>{STEPS[step].screen}</span><span className="badge">Ví dụ mô phỏng</span></div>
-      <div className="walkthrough-screen" aria-live="polite" aria-atomic="true"><SampleScreen step={step} /></div>
+      <div className="walkthrough-playback">
+        <span>{finished ? 'Đã đến màn theo dõi' : playing ? 'Tự chạy' : 'Đang tạm dừng'}</span>
+        <button type="button" onClick={togglePlayback} aria-label={finished ? 'Chạy lại tự động' : playing ? 'Tạm dừng trình diễn' : 'Tiếp tục trình diễn'}>
+          <span aria-hidden="true">{finished ? '↻' : playing ? 'Ⅱ' : '▷'}</span>
+          {finished ? 'Chạy lại' : playing ? 'Tạm dừng' : 'Tiếp tục'}
+        </button>
+      </div>
+      <div className="walkthrough-progress" role="progressbar" aria-label="Tiến trình bước hiện tại" aria-valuemin={0} aria-valuemax={100} aria-valuenow={finished ? 100 : Math.round(elapsed / STEP_DURATION * 100)}>
+        <span style={{ width: `${finished ? 100 : elapsed / STEP_DURATION * 100}%` }} />
+      </div>
+      <div className="walkthrough-screen" aria-live={playing ? 'off' : 'polite'} aria-atomic="true">
+        <div className="walkthrough-content" key={step}><SampleScreen step={step} /></div>
+      </div>
       <div className="walkthrough-controls">
-        <button type="button" className="btn btn-ghost" disabled={step === 0} onClick={() => setStep(s => s - 1)}>Quay lại</button>
+        <button type="button" className="btn btn-ghost" disabled={step === 0} onClick={() => selectStep(step - 1)}>Quay lại</button>
         <span aria-label={`Bước ${step + 1} trên ${STEPS.length}`}>{step + 1} / {STEPS.length}</span>
-        <button type="button" className="btn btn-primary" onClick={() => setStep(s => s === STEPS.length - 1 ? 0 : s + 1)}>
+        <button type="button" className="btn btn-primary" onClick={() => selectStep(finished ? 0 : step + 1)}>
           {step === STEPS.length - 1 ? 'Xem lại từ đầu' : step === 3 ? 'Xem sau khi duyệt' : 'Bước tiếp theo'}
         </button>
       </div>

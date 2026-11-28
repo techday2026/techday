@@ -479,3 +479,29 @@
   flex: 1;
   min-height: 0;
 }
+
+/* Slow walkthrough playback; the final monitor remains on screen. */
+.walkthrough-playback { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 16px; color: var(--muted); font-size: 12px; }
+.walkthrough-playback button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+.walkthrough-playback button:hover { background: var(--subtle); }
+.walkthrough-playback button > span { font-size: 17px; }
+.walkthrough-progress { height: 3px; background: var(--subtle); overflow: hidden; }
+.walkthrough-progress > span { display: block; height: 100%; background: var(--primary); transition: width 100ms linear; }
+@media (prefers-reduced-motion: no-preference) {
+  .walkthrough-content > * { animation: walkthrough-reveal 650ms ease-out both; }
+  .walkthrough-content > :nth-child(2) { animation-delay: 250ms; }
+  .walkthrough-content > :nth-child(3) { animation-delay: 550ms; }
+  .walkthrough-content > :nth-child(n+4) { animation-delay: 850ms; }
+  .walkthrough-content .usage-chart .bar-fill { transform-box: fill-box; transform-origin: bottom; animation: walkthrough-bar 1100ms 600ms ease-out both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .walkthrough-progress > span { transition: none; }
+}
+@keyframes walkthrough-reveal {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes walkthrough-bar {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
