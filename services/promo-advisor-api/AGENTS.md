@@ -32,6 +32,11 @@ Python FastAPI service. App factory in `app/main.py`, tests in `tests/`. Listens
 - Campaigns: every approved draft is one (`state["campaigns"][draft_id]`, `app/campaign.py`); only the
   human-only `/conversations/{id}/campaign/actions` endpoint changes them. `GET /campaigns` lists drafts and
   campaigns.
+- Kit data: the kit's `mock_data/output/*.csv` live in Postgres (`kit_<name>` tables, all TEXT, migration
+  0004), loaded from the kit's CSV the first time; the Cấu hình > Dữ liệu tab imports a CSV (same columns) or
+  resets a table to the kit's file. The kit scripts read the tables, not the files: `app/kitdata.py` replaces
+  `benchmark` / `replay`'s `read_csv`, and `s4_target` runs through `python -m app.s4_runner`, which points
+  its `open` at the tables. A new kit column needs a new migration.
 - Agent rules (Cấu hình page): `app/knowledge.py` stores overrides of the kit's `knowledge/*.yaml` in the DB
   and writes them into a runtime copy of the kit that the scripts run from (`KIT_RUNTIME_DIR`, default a
   temp dir); the vendored kit is never written. Only number / on-off leaves of the sections in `EDITABLE`

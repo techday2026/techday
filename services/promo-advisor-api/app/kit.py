@@ -7,7 +7,6 @@ benchmark / design_plan / replay / monitor / estimate_change are imported in-pro
 a CLI, so it runs as a subprocess with JSON files, the same way the kit's own run_pipeline.py does.
 """
 
-import csv
 import json
 import os
 import shutil
@@ -18,7 +17,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-KIT_DIR = Path(__file__).resolve().parents[1] / "kit" / "promo-advisor"
+SERVICE_DIR = Path(__file__).resolve().parents[1]
+KIT_DIR = SERVICE_DIR / "kit" / "promo-advisor"
 KIT_KNOWLEDGE = KIT_DIR / "knowledge"
 # Runtime copy (scripts + knowledge + mock data); KIT_RUNTIME_DIR pins it, else a fresh temp dir.
 RUNTIME_DIR = (
@@ -43,6 +43,12 @@ import design_plan as _dp  # noqa: E402
 import estimate_change as _ec  # noqa: E402
 import monitor as _monitor  # noqa: E402
 import replay as _replay  # noqa: E402
+
+from app import kitdata  # noqa: E402
+
+# The kit's data comes from Postgres (app/kitdata.py): the in-process scripts' read_csv reads the kit_*
+# tables; s4_target gets the same through app/s4_runner.py.
+kitdata.patch_readers(_bm, _replay)
 
 
 class KitError(Exception):
@@ -95,7 +101,8 @@ def suggest_target(
         (tmp / "s3.json").write_text(json.dumps(s3, ensure_ascii=False), "utf-8")
         cmd = [
             sys.executable,
-            str(SCRIPTS / "s4_target.py"),
+            "-m",
+            "app.s4_runner",
             "--profile",
             str(tmp / "s1.json"),
             "--options",
@@ -125,8 +132,13 @@ def suggest_target(
                 text=True,
                 encoding="utf-8",
                 timeout=S4_TIMEOUT_SECONDS,
-                cwd=RUNTIME_DIR,
-                env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+                cwd=SERVICE_DIR,
+                env={
+                    **os.environ,
+                    "PYTHONIOENCODING": "utf-8",
+                    "KIT_SCRIPTS": str(SCRIPTS),
+                    "PYTHONPATH": str(SERVICE_DIR),
+                },
             )
         except subprocess.TimeoutExpired:
             raise KitError("suggest_target quá thời gian") from None
@@ -146,10 +158,8 @@ def monitor_campaign(
     return _guard(_monitor.suggest, replay_out, None, done, status)
 
 
-@lru_cache(maxsize=1)
 def replay_campaigns() -> dict[str, dict[str, str]]:
-    with (_replay.DEFAULT_DIR / "replay_campaigns.csv").open(encoding="utf-8") as fh:
-        return {row["campaign_id"]: row for row in csv.DictReader(fh)}
+    return {row["campaign_id"]: row for row in kitdata.rows("replay_campaigns")}
 
 
 def running_campaign(campaign_id: str, margin_pct: float | None) -> dict[str, Any]:
@@ -238,7 +248,6 @@ def catalog() -> dict[str, Any]:
     import yaml
 
     knowledge = KNOWLEDGE
-    data = KIT_DIR / "mock_data" / "output"
     ind = yaml.safe_load((knowledge / "industry_defaults.yaml").read_text("utf-8"))
     objectives = []
     for f in sorted((knowledge / "objectives").glob("*.yaml")):
@@ -254,24 +263,21 @@ def catalog() -> dict[str, Any]:
         )
 
     districts: dict[str, list[str]] = {}
-    with (data / "user_profile_district_agg.csv").open(encoding="utf-8") as fh:
-        for row in csv.DictReader(fh):
-            districts.setdefault(row["city"], []).append(row["district"])
+    for row in kitdata.rows("user_profile_district_agg"):
+        districts.setdefault(row["city"], []).append(row["district"])
 
-    with (data / "merchant_customer_recency.csv").open(encoding="utf-8") as fh:
-        with_customers = {row["merchant_id"] for row in csv.DictReader(fh)}
-    with (data / "dim_merchant.csv").open(encoding="utf-8") as fh:
-        merchants = [
-            {
-                "merchant_id": row["merchant_id"],
-                "merchant_name": row["merchant_name"],
-                "industry": row["industry"],
-                "scale": row["scale"],
-                "region": row["region"],
-                "has_customers": row["merchant_id"] in with_customers,
-            }
-            for row in csv.DictReader(fh)
-        ]
+    with_customers = {row["merchant_id"] for row in kitdata.rows("merchant_customer_recency")}
+    merchants = [
+        {
+            "merchant_id": row["merchant_id"],
+            "merchant_name": row["merchant_name"],
+            "industry": row["industry"],
+            "scale": row["scale"],
+            "region": row["region"],
+            "has_customers": row["merchant_id"] in with_customers,
+        }
+        for row in kitdata.rows("dim_merchant")
+    ]
 
     return {
         "industries": [
@@ -286,21 +292,23 @@ def catalog() -> dict[str, Any]:
     }
 
 
-MOCK_DATA_DIR = KIT_DIR / "mock_data" / "output"
+def data_tables() -> list[str]:
+    """The kit's datasets (Postgres tables kit_<name>); the only data the viewer may read."""
+    return kitdata.names()
 
 
-@lru_cache(maxsize=1)
-def data_tables() -> dict[str, Path]:
-    """The kit's CSV tables (team's mock data) by name; the only files the data viewer may read."""
-    return {f.stem: f for f in sorted(MOCK_DATA_DIR.glob("*.csv"))}
-
-
-@lru_cache(maxsize=16)
 def read_table(name: str) -> tuple[list[str], list[list[str]]]:
-    with data_tables()[name].open(encoding="utf-8", newline="") as fh:
-        reader = csv.reader(fh)
-        columns = next(reader, [])
-        return columns, [row for row in reader]
+    columns, rows = kitdata.table(name)
+    return columns, [[r[c] for c in columns] for r in rows]
+
+
+def _data_changed() -> None:
+    """Caches built on the kit data: benchmark's campaign cache and the form catalog."""
+    _bm._cache.clear()
+    catalog.cache_clear()
+
+
+kitdata.on_change(_data_changed)
 
 
 PROMPT_REFERENCES = (

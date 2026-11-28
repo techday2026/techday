@@ -4,11 +4,11 @@ import logging
 from collections.abc import Iterator
 from typing import Any
 
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, status
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, status
 from fastapi.responses import PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, Field, StrictBool, StrictFloat, StrictInt
 
-from app import campaign, kit, knowledge
+from app import campaign, kit, kitdata, knowledge
 from app.agent import Agent, public_state
 from app.auth import load_auth_settings, require_session
 from app.auth import router as auth_router
@@ -21,6 +21,7 @@ from app.store import (
 )
 
 SERVICE_NAME = "promo-advisor-api"
+MAX_IMPORT_BYTES = 20 * 1024 * 1024
 log = logging.getLogger(__name__)
 
 
@@ -81,6 +82,10 @@ class CatalogResponse(BaseModel):
 class DataTableInfo(BaseModel):
     name: str
     rows: int
+    columns: list[str] = []
+    loaded_at: str | None = None
+    source: str | None = None  # "kit" (the DA kit's CSV) or "import"
+    used_by: list[str] = []  # tools / screens that read this table
 
 
 class DataInfoResponse(BaseModel):
@@ -135,6 +140,9 @@ def create_app(store: Store | None = None, agent: Agent | None = None) -> FastAP
     # Postgres at DATABASE_URL (required); migrations run here; fails fast when the DB is unreachable.
     store = store or Store.from_env()
     log.info("storage: postgres · migrations applied now: %s", store.applied or "none")
+    # The kit's data tables, loaded from the kit's CSV the first time.
+    if loaded := kitdata.ensure_loaded():
+        log.info("kit data: loaded %s from the kit", ", ".join(loaded))
     # Drafts approved before campaigns existed get their campaign now (idempotent).
     if added := campaign.backfill(store):
         log.info("campaigns: started %d for previously approved drafts", added)
@@ -181,11 +189,10 @@ def create_app(store: Store | None = None, agent: Agent | None = None) -> FastAP
 
     @protected.get("/data", response_model=DataInfoResponse)
     def data_info() -> DataInfoResponse:
+        # The kit's data, stored in Postgres (kit_* tables): the same rows the tools read.
         return DataInfoResponse(
-            source="team_csv",
-            tables=[
-                DataTableInfo(name=n, rows=len(kit.read_table(n)[1])) for n in kit.data_tables()
-            ],
+            source="postgres",
+            tables=[DataTableInfo(**t) for t in kitdata.info()],
         )
 
     @protected.get("/data/{name}", response_model=DataTableResponse)
@@ -204,9 +211,36 @@ def create_app(store: Store | None = None, agent: Agent | None = None) -> FastAP
     @protected.get("/data/{name}/csv", response_class=PlainTextResponse)
     def data_csv(name: str) -> PlainTextResponse:
         table_or_404(name)
-        return PlainTextResponse(
-            kit.data_tables()[name].read_text("utf-8"), media_type="text/csv; charset=utf-8"
-        )
+        return PlainTextResponse(kitdata.csv_text(name), media_type="text/csv; charset=utf-8")
+
+    @protected.post("/data/{name}/import", response_model=DataInfoResponse)
+    async def data_import(name: str, request: Request) -> DataInfoResponse:
+        # Human-only: replaces a dataset with an uploaded CSV (same columns), in one transaction.
+        if name not in kit.data_tables():
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "table not found")
+        body = await request.body()
+        if len(body) > MAX_IMPORT_BYTES:
+            raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "file quá lớn (tối đa 20 MB)")
+        try:
+            text = body.decode("utf-8")
+        except UnicodeDecodeError:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "file phải là CSV mã hoá UTF-8"
+            ) from None
+        try:
+            n = await asyncio.to_thread(kitdata.import_csv, name, text)
+        except kitdata.DataError as e:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from None
+        log.info("data: imported %d rows into %s", n, name)
+        return await asyncio.to_thread(data_info)
+
+    @protected.post("/data/{name}/reset", response_model=DataInfoResponse)
+    def data_reset(name: str) -> DataInfoResponse:
+        if name not in kit.data_tables():
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "table not found")
+        kitdata.reset(name)
+        log.info("data: %s reset to the kit's file", name)
+        return data_info()
 
     @protected.post("/conversations", response_model=ConversationResponse, status_code=201)
     def create_conversation() -> ConversationResponse:

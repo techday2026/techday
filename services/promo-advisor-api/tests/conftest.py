@@ -30,6 +30,7 @@ os.environ.setdefault("COOKIE_SECURE", "false")
 from app import knowledge  # noqa: E402
 from app.store import Store  # noqa: E402
 
+# kit_* data tables are not dropped: they hold the kit data every test reads.
 TABLES = "conversations, drafts, config_overrides, config_history, schema_migrations"
 _open: list[Store] = []
 
@@ -47,6 +48,17 @@ def make_store(tmp_path: Path | None = None) -> Store:
     store = Store(TEST_URL)
     _open.append(store)
     return store
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _kit_data() -> None:
+    """The kit_* data tables are kept between tests (reset_db leaves them): load them once."""
+    from app import kitdata
+
+    make_store()
+    kitdata.ensure_loaded()
+    yield
+    kitdata.close()
 
 
 @pytest.fixture(autouse=True)

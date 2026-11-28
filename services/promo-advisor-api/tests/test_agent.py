@@ -805,3 +805,33 @@ def test_every_approved_draft_is_a_campaign_including_older_ones(
     assert old["draft_id"] in {r["draft_id"] for r in client.get("/api/v1/campaigns").json()}
     legacy = {"campaign": {**campaign.start({}, "D-LEGACY"), "status": "paused"}}
     assert campaign.get(legacy)["status"] == "paused" and legacy["campaign_current"] == "D-LEGACY"
+
+
+def test_data_endpoints_read_postgres_and_import_is_validated(
+    http: tuple[TestClient, FakeClient],
+) -> None:
+    from app import kitdata
+
+    client, _ = http
+    client.post("/api/v1/auth/login", json={"password": "test-password"})
+    info = client.get("/api/v1/data").json()
+    assert info["source"] == "postgres"
+    assert {t["name"]: t["rows"] for t in info["tables"]}["campaign_history"] == 3000
+    csv_body = client.get("/api/v1/data/merchant_location/csv").text
+    assert csv_body.startswith("merchant_id,city,district,location_source\n")
+
+    url = "/api/v1/data/merchant_location/import"
+    bad = client.post(url, content="merchant_id,city\nM1,HN\n")
+    assert bad.status_code == 422 and "thiếu cột" in bad.json()["detail"]
+    assert client.post("/api/v1/data/nope/import", content="a\n1\n").status_code == 404
+    try:
+        ok = client.post(
+            url,
+            content="merchant_id,city,district,location_source\nM00001,Hà Nội,Cầu Giấy,declared\n",
+        )
+        assert ok.status_code == 200
+        row = next(t for t in ok.json()["tables"] if t["name"] == "merchant_location")
+        assert row["rows"] == 1 and row["source"] == "import"
+    finally:
+        assert client.post("/api/v1/data/merchant_location/reset").status_code == 200
+    kitdata.versions()

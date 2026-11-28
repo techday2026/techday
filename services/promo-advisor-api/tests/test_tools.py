@@ -182,7 +182,7 @@ def test_data_viewer_reads_only_kit_tables(monkeypatch) -> None:
 
     info = client.get("/api/v1/data").json()
     counts = {t["name"]: t["rows"] for t in info["tables"]}
-    assert info["source"] == "team_csv"
+    assert info["source"] == "postgres"
     assert counts["dim_merchant"] == 400 and counts["campaign_history"] == 3000
 
     page = client.get("/api/v1/data/dim_merchant", params={"q": "M00003"}).json()
