@@ -1445,6 +1445,16 @@ td.num {
   font-weight: 600;
 }
 
+.wdetail {
+  margin-top: var(--space-1);
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.wdetail summary {
+  cursor: pointer;
+}
+
 .wgrid {
   display: grid;
   grid-template-columns: max-content 1fr;

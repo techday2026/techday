@@ -125,7 +125,8 @@ describe('Workspace', () => {
     expect(fields.getByText('✓ AOV: 35k')).toBeInTheDocument()
     expect(fields.getByText('≈ Tỷ lệ mua lại 30 ngày: 30%')).toBeInTheDocument()
     expect(screen.getByText('69.100')).toBeInTheDocument() // pool rounded to hundreds
-    expect(screen.getByText('MOCK_SOURCE')).toBeInTheDocument()
+    expect(screen.getByText('Số người là số tổng hợp theo quận, chưa đếm trực tiếp.')).toBeInTheDocument()
+    expect(screen.getByText('MOCK_SOURCE')).toBeInTheDocument() // code kept under "Chi tiết kỹ thuật"
     // CONSENT_UNVERIFIED is a footnote only, not a warning card entry
     expect(screen.queryByText('CONSENT_UNVERIFIED')).not.toBeInTheDocument()
     expect(screen.getByText(/chưa xác nhận nghĩa của cột/)).toBeInTheDocument()

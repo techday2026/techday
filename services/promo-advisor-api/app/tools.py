@@ -10,6 +10,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app import kit
+from app.plain import SEGMENT_PLAIN, TARGET_SET_PLAIN, annotate, plain_warning
 from app.store import Store
 
 Objective = Literal[
@@ -284,6 +285,60 @@ def _model_view_replay(out: dict[str, Any]) -> dict[str, Any]:
     return {**out, "days": days}
 
 
+def _labels() -> tuple[dict[str, str], dict[str, str]]:
+    try:
+        cat = kit.catalog()
+        return (
+            {i["code"]: i["label"] for i in cat["industries"]},
+            {o["code"]: o["label"] for o in cat["objectives"]},
+        )
+    except Exception:  # noqa: BLE001 - labels are cosmetic, fall back to codes
+        return {}, {}
+
+
+def age_label(group: str) -> str:
+    """'[2]. 18 - 22 y/o' -> '18 - 22 tuổi'."""
+    text = group.split("]. ", 1)[-1]
+    return text.replace(" y/o", " tuổi").replace("y/o", "tuổi").strip()
+
+
+def audience_criteria(target: dict[str, Any], tset: dict[str, Any]) -> list[tuple[str, str]]:
+    """The six audience criteria of a target set, in plain words."""
+    loc = target.get("location") or {}
+    districts = loc.get("districts") or []
+    area = loc.get("city") or "—"
+    area = f"{', '.join(districts)} ({area})" if districts else f"Cả {area}"
+    demo = target.get("demographic") or {}
+    ages = ", ".join(age_label(a) for a in demo.get("ages") or []) or "Mọi độ tuổi (từ 18)"
+    gender = {"male": "Nam", "female": "Nữ"}.get(demo.get("gender") or "", "Cả nam và nữ")
+    segs = list(tset.get("segments") or [])
+    detail = {d.get("segment"): d for d in tset.get("segment_detail") or []}
+    groups = []
+    for seg in segs:
+        label = SEGMENT_PLAIN.get(seg, seg)
+        if (detail.get(seg) or {}).get("sampled"):
+            label += " (lấy một phần vừa đủ)"
+        groups.append(label)
+    vertical, other = "never_vertical" in segs, "never_other" in segs
+    if vertical and other:
+        habit = "Cả người hay mua và ít mua ngành này"
+    elif vertical:
+        habit = "Chỉ người hay mua ngành này"
+    elif other:
+        habit = "Người ít mua ngành này"
+    else:
+        habit = "Không lọc (chỉ khách đã mua ở quán)"
+    nearby = any(d.get("gps_only") for d in detail.values())
+    return [
+        ("Khu vực", area),
+        ("Độ tuổi", ages),
+        ("Giới tính", gender),
+        ("Nhóm khách", "; ".join(groups) or "—"),
+        ("Thói quen mua", habit),
+        ("Chỉ người gần quán", "Có, chỉ người có vị trí gần quán" if nearby else "Không"),
+    ]
+
+
 def _brief(
     state: dict[str, Any],
     option: dict[str, Any],
@@ -295,54 +350,70 @@ def _brief(
 ) -> str:
     plan = state["plan"]
     pv = plan["plan_version_inputs"]
+    target = state.get("target") or {}
+    industries, objectives = _labels()
     name = _field(plan, "merchant", "merchant_name") or "Merchant"
     tset = target_opt["targeting"][target_set]
+    vouchers = [o for o in (option, secondary) if o]
+    stock = sum(o.get("vc_stock") or 0 for o in vouchers)
+    redeems = sum(o.get("expected_redeems") or 0 for o in vouchers)
+    cost = sum(o.get("expected_cost_vnd") or 0 for o in vouchers)
+    set_label = TARGET_SET_PLAIN.get(target_set, target_set)
     lines = [
-        f"# Bản nháp campaign · Plan v{state.get('plan_version', 1)}",
+        f"# Bản nháp chiến dịch · Plan v{state.get('plan_version', 1)}",
         "",
         "> **Dữ liệu mô phỏng.** Bản nháp chỉ lưu trong DB sandbox của app, không gọi API voucher thật."
         " Trạng thái: chờ người duyệt.",
         "",
-        f"- **Merchant:** {name} · ngành `{pv['industry']}` · quy mô `{pv['scale']}`",
-        f"- **Mục tiêu:** `{pv['objective']}` · ưu tiên `{pv.get('preference', 'balanced')}`",
-        f"- **Ngân sách:** {vnd(pv['budget_vnd'])} · {pv.get('days') or '—'} ngày",
-        f"- **Độ đầy đủ thông tin:** {plan['input_completeness_pct']}% · confidence `{plan['confidence']}`",
+        f"**Tóm tắt:** phát {num(stock)} voucher cho {set_label} (khoảng {round_pool(tset['pool'])}"
+        f" người), dự kiến {num(redeems)} lượt dùng, chi phí khoảng {vnd(cost)}"
+        f" trên ngân sách {vnd(pv['budget_vnd'])}.",
+        "",
+        "## Quán và mục tiêu",
+        "",
+        f"- **Quán:** {name}",
+        f"- **Ngành:** {industries.get(pv['industry'], pv['industry'])} · quy mô {pv['scale']}",
+        f"- **Mục tiêu:** {objectives.get(pv['objective'], pv['objective'])}"
+        f" · ưu tiên {pv.get('preference', 'balanced')}",
+        f"- **Ngân sách:** {vnd(pv['budget_vnd'])} trong {pv.get('days') or '—'} ngày",
+        f"- **Độ đầy đủ thông tin:** {plan['input_completeness_pct']}% (không phải độ chính xác)"
+        f" · độ tin cậy {plan['confidence']}",
         "",
         "## Voucher",
         "",
-        "| Vai trò | Ưu đãi | Stock | RR dự kiến | Lượt dự kiến | Chi phí dự kiến |",
-        "|---|---|---|---|---|---|",
     ]
-    for role, o in (("Chính", option), ("Phụ", secondary)):
+    for role, o in (("Voucher chính", option), ("Voucher phụ", secondary)):
         if o:
             lines.append(
-                f"| {role} ({round(o['budget_share'] * 100)}%) | {describe_voucher(o)} |"
-                f" {num(o['vc_stock'])} | {o['expected_rr'] * 100:.1f}% | {num(o['expected_redeems'])} |"
-                f" {vnd(o['expected_cost_vnd'])} |"
+                f"- **{role}** ({round(o['budget_share'] * 100)}% ngân sách): {describe_voucher(o)}."
+                f" Phát {num(o['vc_stock'])} voucher, dự kiến {num(o['expected_redeems'])} lượt dùng"
+                f" (khoảng {o['expected_rr'] * 100:.1f}% người nhận dùng), chi phí khoảng"
+                f" {vnd(o['expected_cost_vnd'])}."
             )
     lines += [
         "",
-        f"## Tệp khách: `{target_set}`",
+        f"## Đối tượng nhận voucher: {set_label}",
         "",
-        f"- Segment: {', '.join(tset['segments'])}",
-        f"- Pool: {round_pool(tset['pool'])} người · capacity ~{round_pool(tset['capacity'])} lượt"
-        f" · lượt dự kiến {num(tset['expected_redeem'])}",
-        f"- Khu vực: {state.get('target', {}).get('location', {}).get('city', '—')}"
-        f" {', '.join(state.get('target', {}).get('location', {}).get('districts') or [])}",
+        "| Tiêu chí | Lựa chọn |",
+        "|---|---|",
+        *[f"| {k} | {v} |" for k, v in audience_criteria(target, tset)],
+        "",
+        f"Khoảng {round_pool(tset['pool'])} người có thể nhận, dùng tối đa khoảng"
+        f" {round_pool(tset['capacity'])} lượt; dự kiến {num(tset['expected_redeem'])} lượt dùng.",
         "",
         "## Giả định",
         "",
         *[f"- {a}" for a in assumptions],
         "",
-        "## Cảnh báo",
+        "## Lưu ý",
         "",
         *[
-            f"- `{w['code']}`: {w['message']}" + (f" → {w['fix']}" if w.get("fix") else "")
+            f"- {plain_warning(w)}" + (f" Cách xử lý: {w['fix']}" if w.get("fix") else "")
             for w in warnings
             if w["code"] != "CONSENT_UNVERIFIED"
         ],
         "",
-        "_Ghi chú: `CONSENT_UNVERIFIED` — đang lọc is_consent nhưng chưa xác nhận nghĩa của cột._"
+        "_Ghi chú: đang lọc người đã đồng ý nhận khuyến mãi, nhưng chưa xác nhận chắc nghĩa của cờ này._"
         if any(w["code"] == "CONSENT_UNVERIFIED" for w in warnings)
         else "",
         "",
@@ -387,7 +458,7 @@ class ToolRunner:
 
     def _design_plan(self, a: DesignInput) -> dict[str, Any]:
         reach = self.state.get("reach_by_option") if a.use_reach_from_target else None
-        out = kit.design_plan(a.kit_input(), a.preference, a.min_spend_factor, reach)
+        out = annotate(kit.design_plan(a.kit_input(), a.preference, a.min_spend_factor, reach))
         prev = self.state.get("plan")
         version = int(self.state.get("plan_version", 0)) + 1
         changes = plan_changes(prev, out)
@@ -414,7 +485,7 @@ class ToolRunner:
         if not plan:
             raise ToolError("chưa có plan: gọi design_plan trước")
         location = a.location or self.state.get("target_location_input")
-        out = kit.suggest_target(plan, location, a.ages, a.gender)
+        out = annotate(kit.suggest_target(plan, location, a.ages, a.gender))
         reach = {}
         for src, opt in zip(_options(plan), out.get("options", []), strict=False):
             key = src["design_key"]
@@ -430,8 +501,45 @@ class ToolRunner:
         )
         return out
 
+    def preview_target(self, raw_input: Any) -> dict[str, Any]:
+        """Audience counts for the latest plan with other filters, without the LLM and without saving
+        anything to the conversation state (for live counts while the user changes filters)."""
+        try:
+            a = TargetInput.model_validate(raw_input)
+        except ValidationError as e:
+            raise ToolError(
+                "input không hợp lệ: "
+                + "; ".join(
+                    f"{'.'.join(str(p) for p in err['loc'])}: {err['msg']}" for err in e.errors()
+                )
+            ) from None
+        plan = self.state.get("plan")
+        if not plan:
+            raise ToolError("chưa có plan: gọi design_plan trước")
+        location = a.location or self.state.get("target_location_input")
+        try:
+            out = annotate(kit.suggest_target(plan, location, a.ages, a.gender))
+        except kit.KitError as e:
+            raise ToolError(str(e)) from None
+        opt = (out.get("options") or [{}])[0]
+        sets = {}
+        for name, tset in (opt.get("targeting") or {}).items():
+            sets[name] = {
+                "pool": tset.get("pool"),
+                "pool_display": round_pool(tset.get("pool")),
+                "capacity": tset.get("capacity"),
+                "expected_redeem": tset.get("expected_redeem"),
+                "criteria": [{"label": k, "value": v} for k, v in audience_criteria(out, tset)],
+            }
+        return {
+            "location": out.get("location"),
+            "demographic": out.get("demographic"),
+            "sets": sets,
+            "warnings": out.get("warnings", []) + opt.get("warnings", []),
+        }
+
     def _fetch_campaign_performance(self, a: ReplayInput) -> dict[str, Any]:
-        out = kit.fetch_campaign_performance(a.campaign_id, a.through_day)
+        out = annotate(kit.fetch_campaign_performance(a.campaign_id, a.through_day))
         self.state["replay"] = out
         return _model_view_replay(out)
 

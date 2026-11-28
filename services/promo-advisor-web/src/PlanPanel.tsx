@@ -587,9 +587,20 @@ function collectWarnings(state: PanelState): Warning[] {
 function WarningBox({ w }: { w: Warning }) {
   return (
     <li className={`warning ${HIGHLIGHT.has(w.code) ? 'strong' : ''}`}>
-      <div>
-        <code>{w.code}</code> {w.message}
-      </div>
+      {w.plain ? (
+        <div>
+          {w.plain}
+          <details className="wdetail">
+            <summary>Chi tiết kỹ thuật</summary>
+            <code>{w.code}</code> {w.message}
+          </details>
+        </div>
+      ) : (
+        // conversations saved before the API added `plain`
+        <div>
+          <code>{w.code}</code> {w.message}
+        </div>
+      )}
       {(w.impact || w.fix || w.workaround) && (
         <dl className="wgrid">
           {w.impact && (

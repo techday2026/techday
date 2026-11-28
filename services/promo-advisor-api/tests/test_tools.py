@@ -198,3 +198,40 @@ def test_data_viewer_reads_only_kit_tables(monkeypatch) -> None:
     for bad in ("../../app/main", "nope", "..%2F..%2Fpyproject"):
         assert client.get(f"/api/v1/data/{bad}").status_code == 404
     assert client.get("/api/v1/data/dim_merchant", params={"limit": 0}).status_code == 422
+
+
+def test_warnings_get_plain_wording_and_brief_lists_audience(runner: ToolRunner) -> None:
+    runner.run("design_plan", CONFIRMED)
+    target = runner.run("suggest_target", {"location": "Hồ Chí Minh|Quận 1", "gender": "female"})
+    codes = {w["code"]: w for w in target["warnings"]}
+    assert codes["MOCK_SOURCE"]["plain"].startswith("Số người là số tổng hợp")
+    assert all(w["plain"] for w in target["warnings"])
+
+    draft = runner.run("create_campaign_draft", {"target_set": "recommended"})
+    brief = draft["brief_markdown"]
+    for label in (
+        "Khu vực",
+        "Độ tuổi",
+        "Giới tính",
+        "Nhóm khách",
+        "Thói quen mua",
+        "Chỉ người gần quán",
+    ):
+        assert f"| {label} |" in brief
+    assert "| Giới tính | Nữ |" in brief
+    assert "**Tóm tắt:**" in brief
+    assert "MOCK_SOURCE" not in brief
+
+
+def test_preview_target_does_not_touch_state(runner: ToolRunner) -> None:
+    with pytest.raises(ToolError):
+        runner.preview_target({})
+    runner.run("design_plan", CONFIRMED)
+    runner.run("suggest_target", {"location": "Hồ Chí Minh|Quận 1"})
+    before = runner.state["target"]
+    out = runner.preview_target({"location": "Hồ Chí Minh|Quận 1", "gender": "male"})
+    assert set(out["sets"]) == {"narrow", "recommended", "broad"}
+    assert out["sets"]["broad"]["pool"] <= before["options"][0]["targeting"]["broad"]["pool"]
+    assert runner.state["target"] is before
+    with pytest.raises(ToolError):
+        runner.preview_target({"gender": "other"})

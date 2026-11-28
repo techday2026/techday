@@ -4,6 +4,8 @@
 export type Warning = {
   code: string
   message: string
+  /** plain-language sentence added by promo-advisor-api (missing in older conversations) */
+  plain?: string
   impact?: string
   fix?: string
   workaround?: string

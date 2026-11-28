@@ -21,6 +21,7 @@ from app.store import (
     DraftNotFound,
     Store,
 )
+from app.tools import TargetInput, ToolError, ToolRunner
 
 SERVICE_NAME = "promo-advisor-api"
 log = logging.getLogger(__name__)
@@ -195,6 +196,17 @@ def create_app(store: Store | None = None, agent: Agent | None = None) -> FastAP
             raise HTTPException(status.HTTP_409_CONFLICT, "conversation is busy")
         if not store.delete_conversation(cid):
             raise HTTPException(status.HTTP_404_NOT_FOUND, "conversation not found")
+
+    @protected.post("/conversations/{cid}/target/preview")
+    def preview_target(cid: str, body: TargetInput) -> dict[str, Any]:
+        """Live audience counts for other filters; calls the kit directly, no LLM, saves nothing."""
+        loaded = store.load_conversation(cid)
+        if loaded is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "conversation not found")
+        try:
+            return ToolRunner(store, cid, loaded[1]).preview_target(body.model_dump())
+        except ToolError as e:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from None
 
     @protected.post("/conversations/{cid}/messages")
     def post_message(cid: str, body: MessageRequest) -> StreamingResponse:

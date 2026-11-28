@@ -618,3 +618,19 @@ def test_delete_is_refused_while_a_turn_runs(store: Store, monkeypatch: pytest.M
     with agent.lock_for(cid):
         assert client.delete(f"/api/v1/conversations/{cid}").status_code == 409
     assert client.delete(f"/api/v1/conversations/{cid}").status_code == 204
+
+
+def test_target_preview_endpoint(http: tuple[TestClient, FakeClient]) -> None:
+    client, _ = http
+    assert client.post("/api/v1/conversations/x/target/preview", json={}).status_code == 401
+    client.post("/api/v1/auth/login", json={"password": "test-password"})
+    cid = client.post("/api/v1/conversations").json()["id"]
+    assert client.post(f"/api/v1/conversations/{cid}/target/preview", json={}).status_code == 422
+    client.post(f"/api/v1/conversations/{cid}/messages", json={"text": "tạo plan"})
+    r = client.post(
+        f"/api/v1/conversations/{cid}/target/preview",
+        json={"location": "Hồ Chí Minh|Quận 1", "gender": "female"},
+    )
+    assert r.status_code == 200
+    assert r.json()["sets"]["recommended"]["criteria"][2] == {"label": "Giới tính", "value": "Nữ"}
+    assert client.post("/api/v1/conversations/nope/target/preview", json={}).status_code == 404

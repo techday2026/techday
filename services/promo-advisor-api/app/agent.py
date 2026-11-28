@@ -20,6 +20,7 @@ from typing import Any
 
 from app import kit
 from app.llm import AgentConfig, RetryTurn, make_backend
+from app.plain import glossary_markdown
 from app.store import Store
 from app.tools import ToolError, ToolRunner, tool_definitions
 
@@ -29,23 +30,43 @@ log = logging.getLogger(__name__)
 
 MAX_TOOL_ROUNDS = 10
 
-APP_INSTRUCTIONS = """
+APP_INSTRUCTIONS = (
+    """
 
 ---
 # Ghi chú của app (web)
 
-- UI có Plan panel, panel Tệp khách, replay và bản nháp: chúng tự hiển thị đầy đủ output tool. Trong chat
-  chỉ viết phần kết luận, giải thích ngắn và câu hỏi tiếp theo (khoảng 10 dòng). KHÔNG kẻ bảng markdown và
-  không chép lại bảng số: chỉ nêu vài con số chính.
+Mục này thay cho phần "Cách trình bày" ở trên khi chạy trong web app.
+
+## Cách trình bày trong chat
+
+Người dùng không phải dân số liệu. Viết lời thường, như nói với chủ quán.
+- Câu đầu tiên là MỘT câu kết luận: nên làm gì, cho ai, dự kiến bao nhiêu lượt, tốn bao nhiêu so với ngân sách.
+- Sau đó tối đa vài dòng giải thích, chỉ nêu 2-3 con số chính (làm tròn, số người < 100 ghi "<100").
+- Dòng cuối là bước tiếp theo: "**Bạn quyết:** ..." nêu một việc người dùng cần quyết.
+- KHÔNG kẻ bảng markdown, không chép lại bảng số: Plan panel, panel Tệp khách, chạy thử và bản nháp đã hiển
+  thị đầy đủ output tool. Cả câu trả lời khoảng 10 dòng.
+- KHÔNG viết mã cảnh báo (vd CAPACITY_LT_DEMAND) hay tên trường kỹ thuật trong chat. Mỗi cảnh báo trong output
+  tool có trường `plain`: dùng câu đó (hoặc diễn lại ngắn hơn) rồi nói cách xử lý. Chỉ nhắc cảnh báo ảnh hưởng
+  tới quyết định; `CONSENT_UNVERIFIED` không cần nhắc.
+- Khi dữ liệu là mô phỏng, nói "dữ liệu mô phỏng" một lần, ngắn gọn.
+- Đổi từ ngữ theo bảng dưới (bên trái là thuật ngữ trong output tool, bên phải là chữ dùng với người dùng):
+
+"""
+    + glossary_markdown()
+    + """
+
+## Khác
+
 - Dưới mỗi câu trả lời, UI tự hiện nút "Bạn quyết" (ưu tiên ROI/tăng trưởng, ngân sách -30%, so sánh,
   replay, chốt plan; chọn ngành; áp dụng đề xuất sau replay). Không liệt kê lại các lựa chọn đó thành menu.
-- Mỗi câu trả lời kết thúc bằng một dòng "**Bạn quyết:** ..." nêu việc người dùng cần quyết tiếp.
 - Server giữ plan / tệp / replay mới nhất: suggest_target và create_campaign_draft tự lấy plan mới nhất.
 - Khi industry_resolution.status = "suggested": dừng lại hỏi xác nhận ngành, chưa gọi design_plan.
 - Duyệt / từ chối bản nháp chỉ do người bấm nút trên UI. Nếu người dùng nhờ bạn duyệt, nói rõ là bạn không
   duyệt được.
 - Tin nhắn có tiền tố "[UI]" là thao tác người dùng bấm trên giao diện (chọn tệp, áp dụng đề xuất, ...).
 """
+)
 
 
 def public_state(store: Store, state: dict[str, Any]) -> dict[str, Any]:

@@ -99,7 +99,11 @@ export const PLAN_STATE: PanelState = {
     ],
     warnings: [
       { code: 'CONSENT_UNVERIFIED', message: 'Đang lọc is_consent = TRUE nhưng chưa xác nhận nghĩa của cột' },
-      { code: 'MOCK_SOURCE', message: 'Số khu vực lấy từ aggregate theo quận (snapshot)' },
+      {
+        code: 'MOCK_SOURCE',
+        message: 'Số khu vực lấy từ aggregate theo quận (snapshot)',
+        plain: 'Số người là số tổng hợp theo quận, chưa đếm trực tiếp.',
+      },
     ],
     assumptions: [],
   },
