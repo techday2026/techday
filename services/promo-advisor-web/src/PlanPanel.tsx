@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import UsageChart from './UsageChart'
+import { useState, type ReactNode } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import {
@@ -47,6 +48,8 @@ type Props = {
   // "Chủ quán" mode (v3.1) when set: plain 3-step panel; otherwise the detailed "Nội bộ" cards.
   owner?: UiConfig | null
   onOpenCampaign?: () => void
+  // "Chương trình gốc" card when this conversation edits an existing program
+  programCard?: ReactNode
 }
 
 const HIGHLIGHT = new Set(['MOCK_SOURCE', 'REPLAY_MOCK'])
@@ -492,36 +495,12 @@ function Forecast({ state, chosenTarget }: Pick<Props, 'state' | 'chosenTarget'>
 }
 
 function ReplayChart({ r }: { r: Replay }) {
-  const W = 360
-  const H = 100
-  const fc = (r.plan?.forecast_redeems_total ?? 0) / Math.max(1, r.duration_days)
-  const max = Math.max(...r.days.map((d) => d.redeems), fc, 1) * 1.15
-  const bw = W / Math.max(r.duration_days, r.days.length)
-  const y = (v: number) => H - (v / max) * H
-  return (
-    <svg className="replay-chart" viewBox={`0 0 ${W} ${H + 16}`} role="img" aria-label="Lượt dùng theo ngày so với dự báo">
-      {r.days.map((d, i) => (
-        <rect key={d.day} x={i * bw + 2} y={y(d.redeems)} width={bw - 4} height={H - y(d.redeems)} rx={2} className="bar-fill">
-          <title>
-            Ngày {d.day}: {d.redeems} lượt
-          </title>
-        </rect>
-      ))}
-      {fc > 0 && (
-        <>
-          <line x1={0} x2={W} y1={y(fc)} y2={y(fc)} className="forecast-line" />
-          <text x={W - 2} y={y(fc) - 4} fontSize={9} textAnchor="end" className="forecast-text">
-            dự báo ~{Math.round(fc)}/ngày
-          </text>
-        </>
-      )}
-      {r.days.map((d, i) => (
-        <text key={d.day} x={i * bw + bw / 2} y={H + 12} fontSize={8.5} textAnchor="middle" className="axis-text">
-          {d.day}
-        </text>
-      ))}
-    </svg>
-  )
+  const forecast = (r.plan?.forecast_redeems_total ?? 0) / Math.max(1, r.duration_days)
+  const values = Array.from({ length: r.duration_days }, (_, i) => ({ label: String(i + 1), value: r.days.find(d => d.day === i + 1)?.redeems ?? 0 }))
+  return <figure className="replay-chart">
+    <UsageChart values={values} forecast={forecast} xLabel="Ngày" label="Lượt dùng theo ngày so với dự báo" />
+    <figcaption className="muted-inline">Cột: lượt dùng từng ngày · nét đứt: dự báo ~{num(Math.round(forecast))} lượt/ngày.</figcaption>
+  </figure>
 }
 
 function ReplayCard({ state }: Pick<Props, 'state'>) {
@@ -772,6 +751,7 @@ function PlanPanel(props: Props) {
           onClose={props.onToggleForm}
         />
       )}
+      {props.programCard}
       <IndustryConfirm state={state} busy={props.busy} onConfirmIndustry={props.onConfirmIndustry} />
       {!state.plan ? (
         <>

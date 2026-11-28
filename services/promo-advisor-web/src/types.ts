@@ -125,7 +125,7 @@ export type Replay = {
   through_day: number
   duration_days: number
   plan?: { forecast_redeems_total?: number; planned_budget?: number; effective_discount?: number; vc_stock?: number }
-  days: { day: number; redeems: number; cost_vnd: number; gmv_vnd?: number; budget_used_pct: number }[]
+  days: { day: number; redeems: number; cost_vnd: number; gmv_vnd?: number; budget_used_pct: number; hour_histogram?: number[] }[]
   forecast_vs_actual: { redeems_forecast: number; redeems_actual: number; delta_pct: number; method: string }
   signals: {
     pace_vs_plan: number
@@ -178,6 +178,8 @@ export type PanelState = {
   estimate?: Estimate | null
   campaign?: Campaign | null
   draft: Draft | null
+  // the program (draft code) this conversation was opened to edit, if any
+  source_draft?: string | null
 }
 
 // v3.2 running campaign ------------------------------------------------------
@@ -205,6 +207,7 @@ export type CampaignVoucher = {
 
 export type Estimate = {
   campaign_id: string
+  draft_id?: string | null // the campaign (approved draft) it was estimated for
   through_day: number
   voucher_before: CampaignVoucher
   voucher_after: CampaignVoucher
@@ -261,6 +264,7 @@ export type CampaignSummary = {
 export type DataLevel = { key: string; label: string; note: string; on: boolean }
 
 export type CampaignView = {
+  overview?: { option: VoucherOption | null; objective: string | null }
   campaign: Campaign
   // the conversation's latest campaign: the only one the agent's estimate applies to
   is_current?: boolean
@@ -271,6 +275,21 @@ export type CampaignView = {
   projection: Projection | null
   data_levels: DataLevel[]
   entry?: AppliedChange
+  settings?: {
+    scenario: string
+    scenarios: CodeLabel[]
+    share_transactions: boolean
+    internal_merchant: boolean
+    weekly_revenue: Record<string, number>
+  }
+}
+
+export type CampaignUpdate = {
+  scenario?: string
+  share_transactions?: boolean
+  week?: number
+  revenue_vnd?: number
+  advance?: boolean
 }
 
 export type AgentEvent =

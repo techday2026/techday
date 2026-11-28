@@ -1,5 +1,5 @@
 import { API_BASE_URL } from './config'
-import type { AgentEvent, CampaignSummary, CampaignView, DraftFull, Catalog, Conversation, ConversationSummary, DataInfo, DataTable, Draft, KnowledgeConfig } from './types'
+import type { AgentEvent, CampaignSummary, CampaignView, CampaignUpdate, DraftFull, Catalog, Conversation, ConversationSummary, DataInfo, DataTable, Draft, KnowledgeConfig } from './types'
 
 const API = `${API_BASE_URL}/api/v1`
 
@@ -78,6 +78,16 @@ export async function getDraft(draftId: string): Promise<DraftFull> {
   return json(await fetch(`${API}/drafts/${encodeURIComponent(draftId)}`, { credentials: 'same-origin' }))
 }
 
+// A new conversation that starts from this draft's plan ("Chỉnh kế hoạch").
+export async function editDraft(draftId: string): Promise<Conversation> {
+  const res = await fetch(`${API}/drafts/${encodeURIComponent(draftId)}/edit`, { method: 'POST', credentials: 'same-origin' })
+  if (res.status === 409) {
+    const body = (await res.json().catch(() => ({}))) as { detail?: string }
+    throw new ConflictError(body.detail ?? 'conflict')
+  }
+  return json(res)
+}
+
 export async function decideDraft(draftId: string, decision: 'approve' | 'reject'): Promise<Draft> {
   const res = await fetch(`${API}/drafts/${encodeURIComponent(draftId)}/${decision}`, {
     method: 'POST',
@@ -123,6 +133,18 @@ export async function getCampaign(cid: string, day: number, draftId?: string | n
 }
 
 export class ConflictError extends Error {}
+
+export async function updateCampaign(cid: string, draftId: string, day: number, update: CampaignUpdate): Promise<CampaignView> {
+  const res = await fetch(`${API}/conversations/${encodeURIComponent(cid)}/campaign`, {
+    method: 'PATCH', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ draft_id: draftId, day, ...update }),
+  })
+  if (res.status === 409 || res.status === 422) {
+    const body = await res.json().catch(() => ({})) as { detail?: unknown }
+    throw new ConflictError(typeof body.detail === 'string' ? body.detail : 'Giá trị không hợp lệ')
+  }
+  return json(res)
+}
 
 // Human-only update_campaign: apply a suggestion, pause / resume / end, or apply the latest estimate.
 export async function campaignAction(cid: string, action: string, day: number, draftId?: string | null): Promise<CampaignView> {

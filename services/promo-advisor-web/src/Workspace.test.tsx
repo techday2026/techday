@@ -51,6 +51,7 @@ const sentTexts = () =>
     .map(([, init]) => JSON.parse(String(init?.body)).text as string)
 
 beforeEach(() => {
+  window.history.replaceState(null, '', '/chat')
   reply = (text) => (text.includes('Chốt plan') ? { ...PLAN_STATE, draft: DRAFT } : PLAN_STATE)
   fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)

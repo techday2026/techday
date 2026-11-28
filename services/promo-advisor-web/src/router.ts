@@ -1,7 +1,11 @@
-// Four routes (/, /login, /chat, /config) on the History API; nginx and Vite serve index.html for any path.
+// History API routes; nginx and Vite serve index.html for direct links too.
 import { useSyncExternalStore } from 'react'
 
-export const ROUTES = { home: '/', login: '/login', chat: '/chat', config: '/config' } as const
+export const ROUTES = { home: '/', login: '/login', chat: '/chat', campaigns: '/campaigns', config: '/config' } as const
+
+export const campaignPath = (draftId: string) => `${ROUTES.campaigns}/${encodeURIComponent(draftId)}`
+export const campaignIdFromPath = (path: string): string | null => /^\/campaigns\/(DRAFT-[A-Za-z0-9-]+)\/?$/.exec(path)?.[1] ?? null
+export const isCampaignPath = (path: string) => path === ROUTES.campaigns || campaignIdFromPath(path) !== null
 
 const listeners = new Set<() => void>()
 

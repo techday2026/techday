@@ -1,14 +1,13 @@
 // "Chương trình" screen (kit v3.2): follow the running campaign day by day, read the assistant's
 // suggestions (monitor_campaign), estimate a change in chat (estimate_campaign_change) and apply it.
 // Applying is the human's click on a button (POST .../campaign/actions); the agent never applies anything.
-import { useEffect, useState, type FormEvent } from 'react'
-import Markdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
-import { ConflictError, UnauthorizedError, campaignAction, getCampaign } from './api'
-import { fill } from './copy'
-import { SEGMENT_LABEL, dec, kfmt, num, vnd } from './format'
-import type { CampaignView, Estimate, PanelState, Projection, UiConfig } from './types'
-import { ui } from './workflow'
+import { useEffect, useState } from 'react'
+import { ConflictError, UnauthorizedError, campaignAction, getCampaign, updateCampaign } from './api'
+import CampaignControls, { HourlyStats } from './CampaignControls'
+import UsageChart from './UsageChart'
+import { fill, voucherPlain } from './copy'
+import { OBJECTIVE_LABEL, SEGMENT_LABEL, dec, kfmt, num, vnd } from './format'
+import type { CampaignUpdate, CampaignView, Estimate, PanelState, Projection, UiConfig } from './types'
 
 type Props = {
   conversationId: string | null
@@ -18,52 +17,24 @@ type Props = {
   cfg: UiConfig
   busy: boolean
   internal: boolean
-  onSend: (text: string) => void
   onApplied: (label: string, view: CampaignView) => void
   onSessionExpired: () => void
   onPlanNew: (days: number) => void
   onBack: () => void
-  onChat: () => void
-  // Latest agent message: shown under the adjust box after the owner asks for a change here.
-  lastReply: { id: number; text: string; pending?: boolean; error?: string } | null
+  onEdit: (draftId: string, about: string) => void
 }
 
 const LEVEL_ICON: Record<string, string> = { r: '!', w: '!', g: '✓', i: 'i' }
 
 function Chart({ v, cfg }: { v: CampaignView; cfg: UiConfig }) {
   const r = v.replay
-  const W = 420
-  const H = 110
   const plan = (r.plan?.forecast_redeems_total ?? 0) / Math.max(1, v.duration_days)
-  const max = Math.max(...r.days.map((d) => d.redeems), plan, 1) * 1.15
-  const bw = W / v.duration_days
-  const y = (n: number) => H - (n / max) * H
-  const changed = [...new Set(v.campaign.applied.filter((a) => !['pause', 'resume', 'end'].includes(a.action)).map((a) => a.day))]
-  return (
-    <figure className="camp-chart">
-      <svg viewBox={`0 0 ${W} ${H + 16}`} role="img" aria-label={cfg.copy.campaign_screen.chart}>
-        {r.days.map((d, i) => (
-          <rect key={d.day} x={i * bw + 2} y={y(d.redeems)} width={bw - 4} height={H - y(d.redeems)} rx={2} className="bar-fill">
-            <title>
-              Ngày {d.day}: {d.redeems} lượt
-            </title>
-          </rect>
-        ))}
-        {plan > 0 && <line x1={0} x2={W} y1={y(plan)} y2={y(plan)} className="plan-line" />}
-        {changed.map((d) => (
-          <line key={d} x1={d * bw} x2={d * bw} y1={0} y2={H} className="change-line">
-            <title>Đã chỉnh ngày {d}</title>
-          </line>
-        ))}
-        {Array.from({ length: v.duration_days }, (_, i) => (
-          <text key={i} x={i * bw + bw / 2} y={H + 12} fontSize={8.5} textAnchor="middle" className="axis-text">
-            {i + 1}
-          </text>
-        ))}
-      </svg>
-      <figcaption className="muted-inline">{cfg.copy.campaign_screen.chart}</figcaption>
-    </figure>
-  )
+  const changed = [...new Set(v.campaign.applied.filter(a => !['pause', 'resume', 'end'].includes(a.action)).map(a => a.day))]
+  const values = Array.from({ length: v.duration_days }, (_, i) => ({ label: String(i + 1), value: r.days.find(d => d.day === i + 1)?.redeems ?? 0 }))
+  return <figure className="camp-chart">
+    <UsageChart values={values} xLabel="Ngày" label={cfg.copy.campaign_screen.chart} forecast={plan} changes={changed} />
+    <figcaption className="muted-inline">Cột: lượt dùng từng ngày · nét đứt: kế hoạch ~{num(Math.round(plan))} lượt/ngày.</figcaption>
+  </figure>
 }
 
 function EstimateTable({ e, cfg, onApply, onDiscard, applying }: { e: Estimate; cfg: UiConfig; onApply: () => void; onDiscard: () => void; applying: boolean }) {
@@ -86,7 +57,7 @@ function EstimateTable({ e, cfg, onApply, onDiscard, applying }: { e: Estimate; 
     [a.table_rows[6], exhaust(b), exhaust(f), ''],
   ]
   return (
-    <div className="estimate" aria-label="Ước tính chỉnh">
+    <div className="estimate">
       <div className="table-wrap">
         <table>
           <thead>
@@ -132,19 +103,15 @@ function EstimateTable({ e, cfg, onApply, onDiscard, applying }: { e: Estimate; 
 }
 
 export default function CampaignScreen(props: Props) {
-  const { conversationId, state, cfg, busy, onSend, onSessionExpired } = props
+  const { conversationId, state, cfg, busy, onSessionExpired } = props
   const c = cfg.copy
   const cs = c.campaign_screen
   const [day, setDay] = useState(7)
   const [view, setView] = useState<CampaignView | null | undefined>(undefined)
   const [error, setError] = useState<string | null>(null)
   const [applying, setApplying] = useState(false)
-  const [ask, setAsk] = useState('')
-  const [asked, setAsked] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [discarded, setDiscarded] = useState<Estimate | null>(null)
-  const status = state.campaign?.status
-  const appliedCount = state.campaign?.applied.length ?? 0
 
   useEffect(() => {
     if (!conversationId) return
@@ -160,7 +127,7 @@ export default function CampaignScreen(props: Props) {
         else setError('Không tải được số liệu chương trình. Thử lại.')
       })
     return () => controller.abort()
-  }, [conversationId, props.draftId, day, status, appliedCount, onSessionExpired])
+  }, [conversationId, props.draftId, day, onSessionExpired])
 
   async function act(action: string) {
     if (!conversationId || !view) return
@@ -176,6 +143,25 @@ export default function CampaignScreen(props: Props) {
     } catch (err) {
       if (err instanceof UnauthorizedError) onSessionExpired()
       else setError(err instanceof ConflictError ? err.message : 'Không áp dụng được. Thử lại.')
+    } finally {
+      setApplying(false)
+    }
+  }
+
+  async function update(changes: CampaignUpdate, nextDay = view?.day ?? day) {
+    if (!conversationId || !view) return
+    setApplying(true)
+    try {
+      const next = await updateCampaign(conversationId, view.campaign.draft_id, nextDay, changes)
+      setView(next)
+      setDay(next.day)
+      setError(null)
+      setNotice(changes.advance ? null : changes.scenario ? 'Đã chạy lại mô phỏng từ ngày 1.' : 'Đã lưu dữ liệu chương trình.')
+      // An estimate made before resetting the scenario must no longer be offered for application.
+      if (changes.scenario) setDiscarded(state.estimate ?? null)
+    } catch (err) {
+      if (err instanceof UnauthorizedError) onSessionExpired()
+      else setError(err instanceof ConflictError ? err.message : 'Không lưu được. Thử lại.')
     } finally {
       setApplying(false)
     }
@@ -203,251 +189,125 @@ export default function CampaignScreen(props: Props) {
   const gmv = r.days.reduce((a, d) => a + (d.gmv_vnd ?? 0), 0)
   const cpu = f.redeems_actual ? spent / f.redeems_actual : 0
   const ended = view.campaign.status === 'ended'
-  const est = state.estimate && state.estimate !== discarded && !ended ? state.estimate : null
+  // the open estimate, only on the campaign it was made for
+  const estFor = state.estimate?.draft_id ?? state.campaign?.draft_id
+  const est = state.estimate && state.estimate !== discarded && !ended && estFor === view.campaign.draft_id ? state.estimate : null
   const kpis: [string, string, string][] = [
-    [cs.kpis[0], `${num(f.redeems_actual)} / ${num(f.redeems_forecast)}`, `${Math.round((r.signals.pace_vs_plan ?? 0) * 100)}% kế hoạch`],
-    [cs.kpis[1], `${Math.round(r.signals.budget_used_pct)}%`, `${kfmt(spent)} / ${kfmt(r.plan?.planned_budget ?? 0)}`],
-    [cs.kpis[2], vnd(cpu), `kế hoạch ~${vnd(r.plan?.effective_discount ?? 0)}`],
-    [cs.kpis[3], num(f.redeems_actual), gmv ? `tổng giá trị đơn ~${kfmt(gmv)}` : ''],
+    ['Lượt dùng voucher', num(f.redeems_actual), `Kế hoạch đến ngày ${view.day}: ${num(f.redeems_forecast)} lượt`],
+    ['Ngân sách đã dùng', kfmt(spent), `${Math.round(r.signals.budget_used_pct)}% trên ${kfmt(r.plan?.planned_budget ?? 0)}`],
+    ['Chi phí mỗi lượt', vnd(cpu), `Kế hoạch ~${vnd(r.plan?.effective_discount ?? 0)}`],
+    ['Giá trị đơn có voucher', kfmt(gmv), 'Tổng giá trị đơn, không phải doanh thu tăng thêm'],
   ]
-
-  function submitAsk(e: FormEvent) {
-    e.preventDefault()
-    const t = ask.trim()
-    if (!t) return
-    setDiscarded(null)
-    onSend(ui.adjustCampaign(t, view!.day))
-    setAsk('')
-    setAsked(true)
-  }
+  const objective = view.overview?.objective
+  const title = view.overview?.option ? voucherPlain(view.overview.option, c) : 'Chương trình đang theo dõi'
 
   return (
     <div className="campaign">
-      {back}
-      {notice && (
-        <p className="note ok" role="status">
-          ✓ {notice}
-        </p>
-      )}
-      <section className="card" aria-labelledby="camp-h">
+      <div className="campaign-top-actions">
+        {back}
+        <button type="button" className="secondary small" onClick={() => props.onEdit(view.campaign.draft_id,
+          `${c.campaign_status[view.campaign.status].toLowerCase()}, ngày ${view.day}/${view.duration_days}, ${f.redeems_actual}/${f.redeems_forecast} lượt dùng`)}>
+          Chỉnh kế hoạch (phiên mới)
+        </button>
+      </div>
+      {notice && <p className="note ok" role="status">✓ {notice}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+      <section className="campaign-summary" aria-labelledby="camp-h">
         <div className="camp-head">
-          <h2 id="camp-h">{ended ? fill(cs.ended_title, { days: view.duration_days }) : 'Chương trình đang theo dõi'}</h2>
-          <span className={`status-pill ${view.campaign.status}`}>{c.campaign_status[view.campaign.status]}</span>
-          <span className="topbar-spacer" />
-          <button type="button" className="secondary small" onClick={props.onChat}>
-            Chat tiếp
-          </button>
-          {!ended && (
-            <div className="day-step" role="group" aria-label="Ngày đang xem">
-              <button type="button" className="secondary small" aria-label="Ngày trước" disabled={view.day <= 1} onClick={() => setDay(view.day - 1)}>
-                ‹
-              </button>
-              <span>
-                Ngày {view.day}/{view.duration_days}
-              </span>
-              <button type="button" className="secondary small" aria-label="Ngày sau" disabled={view.day >= view.duration_days} onClick={() => setDay(view.day + 1)}>
-                ›
-              </button>
+          <div className="campaign-heading">
+            <span className="campaign-code">{view.campaign.draft_id}</span>
+            <div className="campaign-meta">
+              <span className={`status-pill ${view.campaign.status}`}>{c.campaign_status[view.campaign.status]}</span>
+              {r.data_origin === 'mock' && <span className="badge">Dữ liệu mô phỏng</span>}
             </div>
-          )}
+            <h2 id="camp-h">{title}</h2>
+            <p>{objective ? `${OBJECTIVE_LABEL[objective] ?? objective} · ` : ''}{view.duration_days} ngày</p>
+          </div>
+          {!ended && <div className="campaign-header-actions" role="group" aria-label="Thao tác chương trình">
+            <button type="button" className="secondary" disabled={applying || busy}
+              onClick={() => void act(view.campaign.status === 'running' ? 'pause' : 'resume')}>
+              {view.campaign.status === 'running' ? cfg.actions.pause.label : cfg.actions.resume.label}
+            </button>
+            <button type="button" className="secondary" disabled={applying || busy} onClick={() => void act('end')}>Kết thúc chương trình</button>
+          </div>}
         </div>
         <div className="kpis">
-          {kpis.map(([label, value, hint]) => (
-            <div key={label} className="kpi">
-              <div className="kpi-label">{label}</div>
-              <div className="kpi-value">{value}</div>
-              {hint && <div className="kpi-hint">{hint}</div>}
+          {kpis.map(([label, value, hint]) => <div key={label} className="kpi">
+            <div className="kpi-label">{label}</div><div className="kpi-value">{value}</div><div className="kpi-hint">{hint}</div>
+          </div>)}
+        </div>
+      </section>
+      <div className="campaign-body">
+          {est && <section className="card" aria-labelledby="adj-h">
+            <h3 id="adj-h">Ước tính chỉnh</h3>
+            <EstimateTable e={est} cfg={cfg} applying={applying} onApply={() => void act('apply_estimate')} onDiscard={() => setDiscarded(est)} />
+          </section>}
+
+        <div className="campaign-analysis">
+          <section className="card" aria-labelledby="daily-h">
+            <div className="campaign-section-head">
+              <h3 id="daily-h">Lượt dùng theo ngày</h3>
+              <div className="day-step" role="group" aria-label="Ngày đang xem">
+                <button type="button" className="secondary small" aria-label="Ngày trước" disabled={applying || busy || view.day <= 1 || ended} onClick={() => setDay(view.day - 1)}>‹</button>
+                <span>Ngày {view.day}/{view.duration_days}</span>
+                <button type="button" className="secondary small" aria-label="Ngày sau" disabled={applying || busy || view.day >= view.duration_days || ended} onClick={() => void update({ advance: true }, view.day + 1)}>›</button>
+              </div>
             </div>
-          ))}
-        </div>
-        {view.projection && !ended && (
-          <p className="muted-inline">
-            Dự kiến cả kỳ sau khi chỉnh: ~{num(view.projection.total_redeems)} lượt dùng · ~{kfmt(view.projection.total_cost_vnd)} /{' '}
-            {kfmt(view.projection.budget_vnd)}
-          </p>
-        )}
-        <Chart v={view} cfg={cfg} />
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                {cs.by_segment_columns.map((h, i) => (
-                  <th key={h} className={i ? 'num' : ''}>
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {r.signals.segments.map((s) => (
-                <tr key={s.segment}>
-                  <td>{SEGMENT_LABEL[s.segment] ?? s.segment}</td>
-                  <td className="num">{s.delivery < 100 ? '<100' : num(s.delivery)}</td>
-                  <td className="num">{num(s.redeems)}</td>
-                  <td className="num">{s.conv_rate == null ? '—' : `~${Math.round(s.conv_rate * 100)} dùng`}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {!ended && (
-          <div className="row-actions">
-            {view.campaign.status === 'running' ? (
-              <button type="button" className="secondary" disabled={applying} onClick={() => void act('pause')}>
-                {cfg.actions.pause.label}
-              </button>
-            ) : (
-              <button type="button" className="secondary" disabled={applying} onClick={() => void act('resume')}>
-                {cfg.actions.resume.label}
-              </button>
-            )}
-            <button type="button" className="secondary" disabled={applying} onClick={() => void act('end')}>
-              Kết thúc chương trình
-            </button>
-          </div>
-        )}
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-      </section>
-
-      {ended ? (
-        <section className="card" aria-labelledby="end-h">
-          <h3 id="end-h">{fill(cs.ended_title, { days: view.duration_days })}</h3>
-          <p>
-            {num(f.redeems_actual)} lượt dùng, kế hoạch {num(f.redeems_forecast)} · tiêu {kfmt(spent)} · ~{vnd(cpu)} mỗi lượt dùng. Lịch sử chương trình được giữ lại để
-            so sánh cho lần sau.
-          </p>
-          <button type="button" className="primary" disabled={busy} onClick={() => props.onPlanNew(view.duration_days)}>
-            {cs.ended_reuse}
-          </button>
-        </section>
-      ) : (
-        <>
-          <section className="card" aria-labelledby="sug-h">
-            <h3 id="sug-h">{cs.suggestions_title}</h3>
-            {view.monitor.suggestions.length === 0 ? (
-              <p className="muted">Chương trình đang tạm dừng: chưa có đề xuất.</p>
-            ) : (
-              <ul className="suggestions">
-                {view.monitor.suggestions.map((s) => (
-                  <li key={s.key} className={`sug ${s.level}`}>
-                    <span className="sug-icon" aria-hidden="true">
-                      {LEVEL_ICON[s.level]}
-                    </span>
-                    <div>
-                      <b>{s.title}</b>
-                      <p>{s.why}</p>
-                      {s.effect && (
-                        <p className="muted-inline">
-                          {cs.suggestion_effect_prefix}
-                          {s.effect}
-                        </p>
-                      )}
-                      {s.actions.length > 0 && (
-                        <div className="row-actions">
-                          {s.actions.map((a) => (
-                            <button key={a} type="button" className="secondary small" disabled={applying} onClick={() => void act(a)}>
-                              {cfg.actions[a]?.label ?? a}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                      {props.internal && <code className="int-code">{s.key}</code>}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <Chart v={view} cfg={cfg} />
+            {view.projection && !ended && <p className="muted-inline">Dự kiến sau khi chỉnh: ~{num(view.projection.total_redeems)} lượt · {kfmt(view.projection.total_cost_vnd)} / {kfmt(view.projection.budget_vnd)}.</p>}
           </section>
-
-          <section className="card" aria-labelledby="adj-h">
-            <h3 id="adj-h">{c.adjust_chat.title}</h3>
-            {view.is_current === false ? (
-              <p className="muted">
-                Trợ lý chỉ ước tính cho chương trình mới nhất của phiên này. Với chương trình này, dùng các đề xuất ở trên hoặc tạm dừng / kết thúc.
-              </p>
-            ) : (
-              <>
-            <form className="adjust" onSubmit={submitAsk}>
-              <label className="visually-hidden" htmlFor="adjust-input">
-                {c.adjust_chat.title}
-              </label>
-              <input id="adjust-input" value={ask} placeholder={c.adjust_chat.placeholder} maxLength={300} onChange={(e) => setAsk(e.target.value)} />
-              <button type="submit" className="secondary" disabled={busy || !ask.trim() || view.campaign.status !== 'running'}>
-                Ước tính
-              </button>
-            </form>
-            {asked && props.lastReply && (
-              <div className="adjust-reply" role="status" aria-live="polite" aria-label="Trả lời của trợ lý">
-                {props.lastReply.pending && !props.lastReply.text ? (
-                  <p className="muted-inline">Trợ lý đang ước tính…</p>
-                ) : (
-                  <div className="md">
-                    <Markdown remarkPlugins={[remarkGfm]}>{props.lastReply.text}</Markdown>
-                  </div>
-                )}
-                {props.lastReply.error && <p className="error">{props.lastReply.error}</p>}
-              </div>
-            )}
-            {est && (
-              <EstimateTable
-                e={est}
-                cfg={cfg}
-                applying={applying}
-                onApply={() => void act('apply_estimate')}
-                onDiscard={() => setDiscarded(est)}
-              />
-            )}
-              </>
-            )}
+        <aside className="campaign-aside" aria-label="Đề xuất và quyết định">
+          {ended ? <section className="card" aria-labelledby="end-h">
+            <h3 id="end-h">{fill(cs.ended_title, { days: view.duration_days })}</h3>
+            <p>{num(f.redeems_actual)} lượt dùng · chi phí {kfmt(spent)}. Dùng kết quả này để chuẩn bị chương trình tiếp theo.</p>
+            <button type="button" className="primary" disabled={busy} onClick={() => props.onPlanNew(view.duration_days)}>{cs.ended_reuse}</button>
+          </section> : <section className="card" aria-labelledby="sug-h">
+            <div className="campaign-section-head"><h3 id="sug-h">{cs.suggestions_title}</h3></div>
+            {view.monitor.suggestions.length === 0 ? <p className="muted-inline">{view.campaign.status === 'paused' ? 'Chương trình đang tạm dừng.' : 'Chưa có đề xuất điều chỉnh.'}</p> :
+              <ul className="suggestions">{view.monitor.suggestions.map(suggestion => <li key={suggestion.key} className={`sug ${suggestion.level}`}>
+                <span className="sug-icon" aria-hidden="true">{LEVEL_ICON[suggestion.level]}</span>
+                <div><b>{suggestion.title}</b><p>{suggestion.why}</p>
+                  {suggestion.effect && <p className="muted-inline">{suggestion.effect}</p>}
+                  {suggestion.actions.length > 0 && <div className="row-actions">{suggestion.actions.map(action =>
+                    <button key={action} type="button" className="secondary small" disabled={applying || busy} onClick={() => void act(action)}>{cfg.actions[action]?.label ?? action}</button>
+                  )}</div>}
+                  {props.internal && <code className="int-code">{suggestion.key}</code>}
+                </div>
+              </li>)}</ul>}
+          </section>}
+        </aside>
+        </div>
+          <section className="card" aria-labelledby="segments-h">
+            <div className="campaign-section-head"><h3 id="segments-h">Hiệu quả theo nhóm khách</h3></div>
+            <div className="table-wrap"><table>
+              <thead><tr><th>Nhóm khách</th><th className="num">Đã gửi</th><th className="num">Đã dùng</th><th className="num">Tỷ lệ dùng</th></tr></thead>
+              <tbody>{r.signals.segments.map(segment => <tr key={segment.segment}>
+                <td>{SEGMENT_LABEL[segment.segment] ?? segment.segment}</td>
+                <td className="num">{segment.delivery < 100 ? '<100' : num(segment.delivery)}</td>
+                <td className="num">{num(segment.redeems)}</td>
+                <td className="num">{segment.conv_rate == null ? '—' : `${(segment.conv_rate * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%`}</td>
+              </tr>)}</tbody>
+            </table></div>
           </section>
-        </>
-      )}
-
-      <section className="card" aria-labelledby="hist-h">
-        <h3 id="hist-h">{cs.history_title}</h3>
-        {view.campaign.applied.length === 0 ? (
-          <p className="muted">Chưa chỉnh gì.</p>
-        ) : (
-          <ol className="change-log">
-            {view.campaign.applied.map((a, i) => (
-              <li key={i}>
-                <b>Ngày {a.day}</b> · {a.label}
-                {a.after && (
-                  <span className="muted-inline">
-                    {' '}
-                    → dự kiến ~{num(a.after.total_redeems)} lượt · ~{kfmt(a.after.total_cost_vnd)}
-                  </span>
-                )}
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
-
-      <section className="card" aria-labelledby="lvl-h">
-        <h3 id="lvl-h">{cs.data_level_title}</h3>
-        <ol className="levels">
-          {view.data_levels.map((l) => (
-            <li key={l.key} className={l.on ? 'on' : ''}>
-              <span className="lvl-mark" aria-hidden="true">
-                {l.on ? '✓' : '○'}
-              </span>
-              <div>
-                <b>
-                  {cs.data_level_labels[l.key] ?? l.label} · {l.label}
-                </b>
-                <span className="visually-hidden">{l.on ? ' (đã có)' : ' (chưa có)'}</span>
-                <p className="muted-inline">{l.note}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
-        <p className="muted-inline">{cs.data_level_hint}</p>
-      </section>
+          <HourlyStats view={view} />
+          <section className="card" aria-labelledby="hist-h">
+            <div className="campaign-section-head"><h3 id="hist-h">{cs.history_title}</h3></div>
+            {view.campaign.applied.length === 0 ? <p className="muted-inline">Chưa có điều chỉnh.</p> : <ol className="change-log">
+              {view.campaign.applied.map((change, i) => <li key={i}>
+                <b>Ngày {change.day}</b> · {change.label}
+                {change.after && <span className="muted-inline"> → dự kiến ~{num(change.after.total_redeems)} lượt · ~{kfmt(change.after.total_cost_vnd)}</span>}
+              </li>)}
+            </ol>}
+          </section>
+      </div>
+      <details className="campaign-data-fold">
+        <summary>Dữ liệu bổ sung & mô phỏng</summary>
+        <CampaignControls view={view} internal={props.internal} busy={applying || busy} onUpdate={update} />
+        <ol className="levels">{view.data_levels.map(level => <li key={level.key} className={level.on ? 'on' : ''}>
+          <span className="lvl-mark" aria-hidden="true">{level.on ? '✓' : '○'}</span>
+          <div><b>{level.label}</b><span className="visually-hidden">{level.on ? ' (đã có)' : ' (chưa có)'}</span><p className="muted-inline">{level.note}</p></div>
+        </li>)}</ol>
+      </details>
     </div>
   )
 }

@@ -3,15 +3,19 @@ import {
   NotFoundError,
   UnauthorizedError,
   createConversation,
+  editDraft,
   decideDraft,
   getCatalog,
   getConversation,
   getDataInfo,
+  getDraft,
   sendMessage,
 } from './api'
 import CampaignList from './CampaignList'
+import './campaign.css'
 import CampaignScreen from './CampaignScreen'
 import DraftDetail from './DraftDetail'
+import ProgramCard from './ProgramCard'
 import Chat, { SAMPLE_PROMPT, type ChatMessage, type ChipRow } from './Chat'
 import { fill, industryNoun } from './copy'
 import DataViewer from './DataViewer'
@@ -19,6 +23,7 @@ import HistoryMenu from './HistoryMenu'
 import { SET_LABEL, num, roundPool } from './format'
 import PlanPanel from './PlanPanel'
 import Sidebar, { type Screen } from './Sidebar'
+import { ROUTES, campaignIdFromPath, campaignPath, isCampaignPath, navigate, usePath } from './router'
 import Splitter from './Splitter'
 import { readChatWidth, saveChatWidth } from './chatWidth'
 import {
@@ -136,6 +141,12 @@ function planReducer(m: PlanModel, a: PlanAction): PlanModel {
 }
 
 function Workspace({ onLogout, onSessionExpired }: Props) {
+  const path = usePath()
+  const routeDraftId = campaignIdFromPath(path)
+  const resolvedRoute = useRef<{ draftId: string; cid: string } | null>(null)
+  const [resolvedDraftId, setResolvedDraftId] = useState<string | null>(null)
+  const [routeFailure, setRouteFailure] = useState<{ id: string; message: string } | null>(null)
+  const routeError = routeFailure?.id === routeDraftId ? routeFailure.message : null
   const [conversationId, setConversationId] = useState<string | null>(null)
   const [startError, setStartError] = useState<string | null>(null)
   const [messages, setMessages] = useState<ChatMessage[]>([])
@@ -147,22 +158,42 @@ function Workspace({ onLogout, onSessionExpired }: Props) {
   const [busy, setBusy] = useState(false)
   const [deciding, setDeciding] = useState(false)
   const [internal, setInternal] = useState(false)
-  const [screen, setScreen] = useState<Screen>('plan')
+  const screen: Screen = isCampaignPath(path) ? 'campaign' : 'plan'
+  const setScreen = (value: Screen) => navigate(value === 'campaign' ? ROUTES.campaigns : ROUTES.chat)
   const [chatWidth, setChatWidth] = useState(readChatWidth)
   // Chương trình: the list of all campaigns, or one campaign's dashboard (this conversation's).
-  const [campaignDetail, setCampaignDetail] = useState(false)
   // which campaign of the open conversation the dashboard shows (null = its current one)
   const [campaignDraft, setCampaignDraft] = useState<string | null>(null)
   // a draft opened from the list (its own detail view, any conversation)
   const [draftView, setDraftView] = useState<string | null>(null)
 
-  // "Chat tiếp": the conversation that made this draft or campaign, in the chat.
-  function chatIn(cid: string) {
-    setDraftView(null)
-    setCampaignDetail(false)
-    if (cid !== conversationId) openConversation(cid)
-    else setScreen('plan')
+  // "Chỉnh kế hoạch (phiên mới)": a new conversation with the program's plan, then a first message
+  // that tells the agent which program it edits. The message goes once that conversation is open.
+  const pendingSend = useRef<{ cid: string; text: string } | null>(null)
+  const [editError, setEditError] = useState<string | null>(null)
+
+  async function editProgram(draftId: string, about: string) {
+    setEditError(null)
+    try {
+      const conv = await editDraft(draftId)
+      pendingSend.current = { cid: conv.id, text: ui.editProgram(draftId, about) }
+      setDraftView(null)
+      openConversation(conv.id)
+    } catch (err) {
+      if (err instanceof UnauthorizedError) onSessionExpired()
+      else setEditError(err instanceof Error ? err.message : 'Không tạo được phiên chỉnh kế hoạch.')
+    }
   }
+
+  // The dashboard of one campaign, whichever conversation it belongs to.
+  function openCampaignOf(cid: string, draftId: string) {
+    if (cid !== conversationId) openConversation(cid, true)
+    setScreen('campaign')
+    setDraftView(null)
+    setCampaignDraft(draftId)
+    navigate(campaignPath(draftId))
+  }
+
   const [formOpen, setFormOpen] = useState(false)
   const [decided, setDecided] = useState<Decided>(NO_DECISIONS)
   const [ages, setAges] = useState<string[]>([])
@@ -174,11 +205,30 @@ function Workspace({ onLogout, onSessionExpired }: Props) {
   const [request, setRequest] = useState<{ id: string | null; n: number }>(() => ({ id: lastConversation(), n: 0 }))
 
   useEffect(() => {
+    if (!routeDraftId) return
+    let cancelled = false
+    getDraft(routeDraftId).then(draft => {
+      if (cancelled) return
+      setRouteFailure(null)
+      resolvedRoute.current = { draftId: routeDraftId, cid: draft.conversation_id }
+      setCampaignDraft(routeDraftId)
+      setDraftView(draft.status === 'approved' ? null : routeDraftId)
+      setRequest(r => ({ id: draft.conversation_id, n: r.n + 1 }))
+    }).catch((err: unknown) => {
+      if (cancelled) return
+      if (err instanceof UnauthorizedError) onSessionExpired()
+      else setRouteFailure({ id: routeDraftId, message: err instanceof NotFoundError ? 'Không tìm thấy chương trình này.' : 'Không tải được chương trình. Tải lại trang để thử lại.' })
+    })
+    return () => { cancelled = true }
+  }, [routeDraftId, onSessionExpired])
+
+  useEffect(() => {
+    if (routeDraftId && (resolvedRoute.current?.draftId !== routeDraftId || resolvedRoute.current.cid !== request.id)) return
     let cancelled = false
     // A saved id that no longer exists (other DB, deleted) falls back to a new conversation.
     const load = request.id
       ? getConversation(request.id).catch((err: unknown) => {
-          if (err instanceof NotFoundError) return createConversation()
+          if (err instanceof NotFoundError && !routeDraftId) return createConversation()
           throw err
         })
       : createConversation()
@@ -186,6 +236,7 @@ function Workspace({ onLogout, onSessionExpired }: Props) {
       .then((conv) => {
         if (cancelled) return
         setConversationId(conv.id)
+        if (routeDraftId) setResolvedDraftId(routeDraftId)
         rememberConversation(conv.id)
         dispatch({ type: 'state', state: conv.state })
         setMessages(fromTranscript(conv.transcript ?? []))
@@ -193,13 +244,14 @@ function Workspace({ onLogout, onSessionExpired }: Props) {
       .catch((err: unknown) => {
         if (cancelled) return
         if (err instanceof UnauthorizedError) onSessionExpired()
+        else if (routeDraftId) setRouteFailure({ id: routeDraftId, message: 'Phiên của chương trình này không còn tồn tại.' })
         else setStartError('Không mở được phiên làm việc. Tải lại trang để thử lại.')
       })
     return () => {
       cancelled = true
       abortRef.current?.abort()
     }
-  }, [request, onSessionExpired])
+  }, [request, routeDraftId, onSessionExpired])
 
   useEffect(() => {
     // Form choices; the app still works from chat when they fail to load.
@@ -297,6 +349,15 @@ function Workspace({ onLogout, onSessionExpired }: Props) {
     },
     [busy, conversationId, onSessionExpired],
   )
+
+  // The first message of a "Chỉnh kế hoạch" conversation, once that conversation is the open one.
+  useEffect(() => {
+    const p = pendingSend.current
+    if (p && conversationId === p.cid && !busy) {
+      pendingSend.current = null
+      void send(p.text)
+    }
+  }, [conversationId, busy, send])
 
   const decideDraftAction = useCallback(
     async (decision: 'approve' | 'reject') => {
@@ -493,7 +554,6 @@ function Workspace({ onLogout, onSessionExpired }: Props) {
         screen={shownScreen}
         onScreen={(s) => {
           setScreen(s)
-          setCampaignDetail(false)
           setDraftView(null)
         }}
         campaignRunning={panel.campaign != null}
@@ -503,12 +563,17 @@ function Workspace({ onLogout, onSessionExpired }: Props) {
         onLogout={onLogout}
       />
       <div className="workspace-main">
+        {editError && (
+          <p className="error banner" role="alert">
+            {editError}
+          </p>
+        )}
         {startError && (
           <p className="error banner" role="alert">
             {startError}
           </p>
         )}
-        {/* The campaign screen is a dashboard: no chat column; its adjust box shows the agent's reply. */}
+        {/* Campaign pages use the full workspace width. */}
         <main
           className={`split ${shownScreen === 'campaign' ? 'solo' : ''}`}
           style={{ '--chat-w': `${chatWidth}%` } as CSSProperties}
@@ -535,8 +600,7 @@ function Workspace({ onLogout, onSessionExpired }: Props) {
           )}
           <div className="pane">
             {/* Toolbar of the right half: stays put while the panel below scrolls. */}
-            <div className="pane-bar" role="toolbar" aria-label="Phiên làm việc">
-              {shownScreen === 'plan' && (
+            {shownScreen === 'plan' && <div className="pane-bar" role="toolbar" aria-label="Phiên làm việc">
                 <button
                   type="button"
                   className={`secondary small ${formOpen ? 'on' : ''}`}
@@ -545,7 +609,6 @@ function Workspace({ onLogout, onSessionExpired }: Props) {
                 >
                   Thông tin đầu vào
                 </button>
-              )}
               <span className="topbar-spacer" />
               <HistoryMenu
                 currentId={conversationId}
@@ -559,15 +622,19 @@ function Workspace({ onLogout, onSessionExpired }: Props) {
               <button type="button" className="secondary small" onClick={() => openConversation(null)}>
                 Phiên mới
               </button>
-            </div>
-            {shownScreen === 'campaign' && uiCfg && draftView ? (
+            </div>}
+            {shownScreen === 'campaign' && routeDraftId && (routeError || resolvedDraftId !== routeDraftId) ? (
+              <section className="plan"><p role={routeError ? 'alert' : 'status'}>{routeError ?? 'Đang tải chương trình…'}</p>
+                {routeError && <button className="secondary" onClick={() => navigate(ROUTES.campaigns)}>← Tất cả chương trình</button>}
+              </section>
+            ) : shownScreen === 'campaign' && uiCfg && routeDraftId && draftView === routeDraftId ? (
               <section className="plan" aria-label="Bản nháp">
                 <DraftDetail
                   key={draftView}
                   draftId={draftView}
                   cfg={uiCfg}
-                  onBack={() => setDraftView(null)}
-                  onChat={chatIn}
+                  onBack={() => navigate(ROUTES.campaigns)}
+                  onEdit={(id, about) => void editProgram(id, about)}
                   onSessionExpired={onSessionExpired}
                   onDecided={(d, decision) => {
                     if (d.conversation_id === conversationId) {
@@ -581,24 +648,25 @@ function Workspace({ onLogout, onSessionExpired }: Props) {
                     if (d.conversation_id !== conversationId) openConversation(d.conversation_id, true)
                     setDraftView(null)
                     setCampaignDraft(d.draft_id)
-                    setCampaignDetail(true)
+                    navigate(campaignPath(d.draft_id))
                   }}
                 />
               </section>
-            ) : shownScreen === 'campaign' && uiCfg && !campaignDetail ? (
+            ) : shownScreen === 'campaign' && uiCfg && !routeDraftId ? (
               <section className="plan" aria-label="Chương trình">
                 <CampaignList
                   cfg={uiCfg}
-                  currentId={panel.campaign ? conversationId : null}
+                  currentId={conversationId}
                   onSessionExpired={onSessionExpired}
                   onOpen={(row) => {
                     if (row.kind === 'draft') {
                       setDraftView(row.draft_id)
+                      navigate(campaignPath(row.draft_id))
                       return
                     }
                     if (row.conversation_id !== conversationId) openConversation(row.conversation_id, true)
                     setCampaignDraft(row.draft_id)
-                    setCampaignDetail(true)
+                    navigate(campaignPath(row.draft_id))
                   }}
                 />
               </section>
@@ -607,30 +675,39 @@ function Workspace({ onLogout, onSessionExpired }: Props) {
                 <CampaignScreen
                   key={`${conversationId ?? 'none'}|${campaignDraft ?? 'current'}`}
                   draftId={campaignDraft}
-                  onBack={() => setCampaignDetail(false)}
-                  onChat={() => conversationId && chatIn(conversationId)}
+                  onBack={() => navigate(ROUTES.campaigns)}
+                  onEdit={(id, about) => void editProgram(id, about)}
                   conversationId={conversationId}
                   state={panel}
                   cfg={uiCfg}
                   busy={busy || !conversationId}
                   internal={internal}
-                  onSend={(t) => void send(t)}
                   onApplied={onApplied}
-              lastReply={messages.at(-1)?.role === 'assistant' ? messages.at(-1)! : null}
                   onSessionExpired={onSessionExpired}
                   onPlanNew={(days) => {
-                    setScreen('plan')
-                    void send(ui.campaignSummary(days))
+                    if (!conversationId) return
+                    pendingSend.current = { cid: conversationId, text: ui.campaignSummary(days) }
+                    openConversation(conversationId)
                   }}
                 />
               </section>
             ) : (
             <PlanPanel
+              programCard={
+                panel.source_draft && uiCfg ? (
+                  <ProgramCard
+                    key={panel.source_draft}
+                    draftId={panel.source_draft}
+                    cfg={uiCfg}
+                    onOpenCampaign={openCampaignOf}
+                    onSessionExpired={onSessionExpired}
+                  />
+                ) : null
+              }
               owner={owner}
               onOpenCampaign={() => {
-                setScreen('campaign')
-                setCampaignDraft(null)
-                setCampaignDetail(true)
+                if (conversationId && panel.campaign) openCampaignOf(conversationId, panel.campaign.draft_id)
+                else navigate(ROUTES.campaigns)
               }}
               state={panel}
               catalog={catalog}

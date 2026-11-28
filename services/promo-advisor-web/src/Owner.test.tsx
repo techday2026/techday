@@ -78,11 +78,16 @@ const calls = (suffix: string) => fetchMock.mock.calls.filter(([u]) => String(u)
 const sentTexts = () => calls('/messages').map(([, init]) => JSON.parse(String(init?.body)).text as string)
 
 beforeEach(() => {
+  window.history.replaceState(null, '', '/chat')
   serverState = EMPTY_STATE
   noCampaigns = false
   reply = (text) => (text.includes('Chốt plan') ? { ...PLAN_STATE, draft: DRAFT } : PLAN_STATE)
   fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
+    if (url.endsWith('/drafts/DRAFT-1') || url.endsWith('/drafts/DRAFT-9')) {
+      const old = url.endsWith('/drafts/DRAFT-9')
+      return Promise.resolve(json(200, { ...DRAFT, status: 'approved', draft_id: old ? 'DRAFT-9' : 'DRAFT-1', conversation_id: old ? 'old9' : 'c1', payload: {} }))
+    }
     if (url.endsWith('/catalog')) return Promise.resolve(json(200, CATALOG))
     if (url.endsWith('/api/v1/data')) return Promise.resolve(json(200, { source: 'team_csv', tables: [] }))
     if (url.includes('/conversations?limit=')) return Promise.resolve(json(200, []))
@@ -109,6 +114,16 @@ beforeEach(() => {
             warnings: [{ code: 'LIABILITY_HIGH', message: 'x' }],
           },
         }),
+      )
+    }
+    if (url.endsWith('/drafts/DRAFT-7/edit')) {
+      serverState = { ...PLAN_STATE, source_draft: 'DRAFT-7' }
+      return Promise.resolve(json(201, { id: 'new1', state: serverState, transcript: [] }))
+    }
+    if (url.endsWith('/conversations/new1')) return Promise.resolve(json(200, { id: 'new1', state: serverState, transcript: [] }))
+    if (url.endsWith('/conversations/new1/messages')) {
+      return Promise.resolve(
+        new Response([{ type: 'text', text: 'Kế hoạch hiện tại: giảm 6.000đ…' }, { type: 'state', state: serverState }, { type: 'done' }].map((e) => JSON.stringify(e)).join('\n') + '\n'),
       )
     }
     if (url.endsWith('/drafts/DRAFT-7/approve')) {
@@ -139,9 +154,10 @@ beforeEach(() => {
     }
     if (url.endsWith('/conversations/c1/messages')) {
       const text = JSON.parse(String(init?.body)).text as string
+      serverState = reply(text)
       const events: AgentEvent[] = [
         { type: 'text', text: 'Mình đề xuất giảm 6.000đ. **Bước tiếp theo:** chọn đối tượng.' },
-        { type: 'state', state: reply(text) },
+        { type: 'state', state: serverState },
         { type: 'done' },
       ]
       return Promise.resolve(new Response(events.map((e) => JSON.stringify(e)).join('\n') + '\n', { status: 200 }))
@@ -253,10 +269,11 @@ describe('Chương trình screen', () => {
     render(<Workspace onLogout={() => {}} onSessionExpired={() => {}} />)
     await openCampaign()
     const sugs = (await screen.findByRole('heading', { name: 'Trợ lý đề xuất' })).closest('section')!
-    expect(within(sugs).getByText(/Nếu áp dụng: Dồn voucher cho nhóm dùng nhiều hơn/)).toBeInTheDocument()
+    expect(within(sugs).getByText(/Dồn voucher cho nhóm dùng nhiều hơn/)).toBeInTheDocument()
     expect(screen.getByText('Ngày 7/14')).toBeInTheDocument()
     expect(screen.getByText('Đang chạy')).toBeInTheDocument()
-    expect(screen.getByText('525 / 766')).toBeInTheDocument()
+    expect(screen.getByText('525')).toBeInTheDocument()
+    expect(screen.getByText('Kế hoạch đến ngày 7: 766 lượt')).toBeInTheDocument()
 
     fireEvent.click(within(sugs).getByRole('button', { name: 'Ngừng gửi cho nhóm dùng ít' }))
     await vi.waitFor(() => expect(calls('/campaign/actions')).toHaveLength(1))
@@ -270,15 +287,15 @@ describe('Chương trình screen', () => {
     reply = () => ({ ...serverState, estimate: ESTIMATE_7K })
     render(<Workspace onLogout={() => {}} onSessionExpired={() => {}} />)
     await openCampaign()
-    const input = await screen.findByRole('textbox', { name: 'Chỉnh chương trình' })
-    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Ước tính' })).toBeDisabled())
+    expect(screen.queryByRole('textbox', { name: 'Chỉnh chương trình' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Chat tiếp' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Chat' }))
+    const input = await screen.findByRole('textbox', { name: 'Tin nhắn cho agent' })
     fireEvent.change(input, { target: { value: 'tăng mức giảm lên 7k' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Ước tính' }))
-    await vi.waitFor(() => expect(sentTexts().at(-1)).toMatch(/^\[UI\] Chỉnh chương trình đang chạy \(đang xem ngày 7\): "tăng mức giảm lên 7k"/))
-    // no chat column here: the agent's reply shows under the adjust box
-    expect(screen.queryByRole('textbox', { name: /Mô tả quán/ })).not.toBeInTheDocument()
-    const answer = within(await screen.findByRole('status', { name: 'Trả lời của trợ lý' }))
-    expect(await answer.findByText(/Mình đề xuất giảm 6.000đ/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi' }))
+    await vi.waitFor(() => expect(sentTexts().at(-1)).toBe('tăng mức giảm lên 7k'))
+    await screen.findByText(/Mình đề xuất giảm 6.000đ/)
+    await openCampaign()
 
     const est = within(await screen.findByLabelText('Ước tính chỉnh'))
     expect(est.getByText('Giảm 7.000đ, đơn từ 42.000đ')).toBeInTheDocument()
@@ -329,10 +346,33 @@ describe('Chương trình screen', () => {
     expect(within(detail).getByText(/Nếu khách dùng nhiều hơn dự kiến/)).toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: /Mô tả quán/ })).not.toBeInTheDocument()
 
-    // "Chat tiếp" opens the conversation that made the draft
-    fireEvent.click(within(detail).getAllByRole('button', { name: 'Chat tiếp' })[0])
+    // The sidebar Chat tab opens the conversation that made the draft.
+    expect(within(detail).queryByRole('button', { name: 'Chat tiếp' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Chat' }))
     await vi.waitFor(() => expect(localStorage.getItem('promo-advisor:conversation')).toBe('old7'))
     expect(await screen.findByRole('separator')).toBeInTheDocument() // the chat | panel split is back
+  })
+
+  it('"Chỉnh kế hoạch (phiên mới)" opens a new conversation with the program on the right', async () => {
+    render(<Workspace onLogout={() => {}} onSessionExpired={() => {}} />)
+    fireEvent.click(await screen.findByRole('button', { name: /^Chương trình/ }))
+    const list = within(await screen.findByRole('list', { name: 'Danh sách chương trình' }))
+    const row = list.getByRole('button', { name: /Tiệm cơm Gió/ })
+    expect(row).toHaveTextContent('DRAFT-7') // the full program code
+    fireEvent.click(row)
+    const detail = (await screen.findByRole('heading', { level: 2, name: 'Giảm 6.000đ cho đơn từ 42.000đ' })).closest('section')!
+    expect(within(detail).getByText('DRAFT-7')).toBeInTheDocument()
+    fireEvent.click(within(detail).getByRole('button', { name: 'Chỉnh kế hoạch (phiên mới)' }))
+
+    await vi.waitFor(() => expect(calls('/drafts/DRAFT-7/edit')).toHaveLength(1))
+    await vi.waitFor(() => expect(localStorage.getItem('promo-advisor:conversation')).toBe('new1'))
+    // the agent is told which program this conversation edits
+    await vi.waitFor(() => expect(sentTexts().at(-1)).toMatch(/^\[UI\] Chỉnh kế hoạch từ chương trình DRAFT-7 \(chờ duyệt/))
+    expect(await screen.findByText('Chỉnh kế hoạch DRAFT-7', { selector: '.msg.user p' })).toBeInTheDocument()
+    // and the panel shows the program as it stands, with what it needs
+    const card = (await screen.findByText('Chương trình gốc')).closest('section')!
+    expect(within(card).getByText('DRAFT-7')).toBeInTheDocument()
+    expect(await within(card).findByRole('group', { name: 'Duyệt chương trình gốc' })).toBeInTheDocument()
   })
 
   it('approving a draft from its detail opens the campaign it started', async () => {
@@ -347,8 +387,7 @@ describe('Chương trình screen', () => {
     expect(await screen.findByRole('heading', { name: 'Trợ lý đề xuất' })).toBeInTheDocument()
     expect(localStorage.getItem('promo-advisor:conversation')).toBe('old7')
     expect(calls('/conversations/old7/campaign?').at(-1)![0]).toContain('draft_id=DRAFT-7')
-    // and the dashboard offers to continue in the chat too
-    expect(screen.getByRole('button', { name: 'Chat tiếp' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Chat tiếp' })).not.toBeInTheDocument()
   })
 
   it('explains how to start a campaign when none has run', async () => {
@@ -356,7 +395,7 @@ describe('Chương trình screen', () => {
     noCampaigns = true
     render(<Workspace onLogout={() => {}} onSessionExpired={() => {}} />)
     fireEvent.click(await screen.findByRole('button', { name: /^Chương trình/ }))
-    expect(await screen.findByText(/Chưa có chương trình nào\. Lên kế hoạch ở mục Chat/)).toBeInTheDocument()
+    expect(await screen.findByText(/Chưa có chương trình\. Bắt đầu từ mục Chat/)).toBeInTheDocument()
   })
 
   it('has a collapsible tab bar: Chat, Chương trình, then mode, config and logout at the bottom', async () => {

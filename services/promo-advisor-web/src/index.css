@@ -2736,8 +2736,9 @@ button.link {
   grid-template-columns: 1fr;
 }
 .split.solo .pane > .plan {
+  box-sizing: border-box;
   width: 100%;
-  max-width: 1040px;
+  max-width: 1296px;
   margin: 0 auto;
 }
 .adjust-reply {
@@ -3427,7 +3428,7 @@ a.button-like:focus-visible {
   align-items: center;
 }
 .campaign .card > h3 {
-  margin-top: var(--space-4);
+  margin-top: 0;
 }
 
 /* "⋯" row menu */
@@ -3489,3 +3490,9 @@ button.icon-only {
     grid-row: 2;
   }
 }
+.camp-row-main .tag {
+  margin-left: var(--space-2);
+  vertical-align: 1px;
+}
+/* Campaign data controls reuse the existing form and card rhythm. */
+.usage-chart { display: block; width: 100%; height: auto; }

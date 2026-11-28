@@ -1,5 +1,5 @@
 // A draft opened from the Chương trình list: the plan in plain words, the human-only Duyệt / Từ chối,
-// and "Chat tiếp" to go on talking with the agent in the conversation that made it.
+// and an action to start a new plan from this draft.
 import { useEffect, useState } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -12,7 +12,8 @@ type Props = {
   draftId: string
   cfg: UiConfig
   onBack: () => void
-  onChat: (conversationId: string) => void
+  // a new conversation that starts from this plan
+  onEdit: (draftId: string, about: string) => void
   // after Duyệt the draft is a running campaign: the caller opens its dashboard
   onDecided: (draft: Draft & { conversation_id: string }, decision: 'approve' | 'reject') => void
   onSessionExpired: () => void
@@ -20,7 +21,7 @@ type Props = {
 
 const STATUS: Record<string, string> = { pending_approval: 'Chờ duyệt', approved: 'Đã duyệt', rejected: 'Đã từ chối' }
 
-export default function DraftDetail({ draftId, cfg, onBack, onChat, onDecided, onSessionExpired }: Props) {
+export default function DraftDetail({ draftId, cfg, onBack, onEdit, onDecided, onSessionExpired }: Props) {
   const c = cfg.copy
   const [d, setD] = useState<DraftFull | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -72,12 +73,13 @@ export default function DraftDetail({ draftId, cfg, onBack, onChat, onDecided, o
       {back}
       <section className="card" aria-labelledby="draft-h">
         <div className="camp-head">
-          <h2 id="draft-h">{voucherPlain(p.option, c)}</h2>
-          <span className={`status-pill ${d.status}`}>{STATUS[d.status] ?? d.status}</span>
-          <span className="topbar-spacer" />
-          <button type="button" className="secondary small" onClick={() => onChat(d.conversation_id)}>
-            Chat tiếp
-          </button>
+          <div className="campaign-heading">
+            <span className="campaign-code">{d.draft_id}</span>
+            <div className="campaign-meta">
+              <span className={`status-pill ${d.status}`}>{STATUS[d.status] ?? d.status}</span>
+            </div>
+            <h2 id="draft-h">{voucherPlain(p.option, c)}</h2>
+          </div>
         </div>
         <dl className="review">
           <div>
@@ -146,15 +148,21 @@ export default function DraftDetail({ draftId, cfg, onBack, onChat, onDecided, o
               Từ chối
             </button>
             <span className="topbar-spacer" />
-            <button type="button" className="link" onClick={() => onChat(d.conversation_id)}>
-              Chỉnh kế hoạch trong chat
+            <button type="button" className="link" onClick={() => onEdit(d.draft_id, `chờ duyệt, ${voucherPlain(p.option, c)}`)}>
+              Chỉnh kế hoạch (phiên mới)
             </button>
           </div>
         ) : (
-          <p className="muted-inline">
-            {STATUS[d.status]}
-            {d.decided_at ? ` lúc ${new Date(d.decided_at).toLocaleString('vi-VN')}` : ''}.
-          </p>
+          <div className="row-actions">
+            <span className="muted-inline">
+              {STATUS[d.status]}
+              {d.decided_at ? ` lúc ${new Date(d.decided_at).toLocaleString('vi-VN')}` : ''}.
+            </span>
+            <span className="topbar-spacer" />
+            <button type="button" className="link" onClick={() => onEdit(d.draft_id, `${STATUS[d.status]?.toLowerCase()}, ${voucherPlain(p.option, c)}`)}>
+              Chỉnh kế hoạch (phiên mới)
+            </button>
+          </div>
         )}
       </section>
     </div>

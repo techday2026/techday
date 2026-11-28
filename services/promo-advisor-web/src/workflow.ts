@@ -49,9 +49,9 @@ export const ui = {
     ` custom_near_only=${dims.near_only}, location=${location ? JSON.stringify(location) : 'giữ như lần trước'},` +
     ` ages=${JSON.stringify(ages)}, gender=${gender || 'mọi giới'}. Chạy lại suggest_target với đúng các tiêu chí này` +
     ' và cho biết đối tượng tự chọn nhắm tới khoảng bao nhiêu người, có đủ cho số voucher không.',
-  adjustCampaign: (text: string, day: number) =>
-    `[UI] Chỉnh chương trình đang chạy (đang xem ngày ${day}): "${text}". Nếu rõ ý thì gọi` +
-    ` estimate_campaign_change với through_day=${day}; câu mơ hồ thì hỏi lại ngân sách hay mức giảm. Chưa áp dụng gì.`,
+  editProgram: (code: string, about: string) =>
+    `[UI] Chỉnh kế hoạch từ chương trình ${code} (${about}). Plan và tệp khách của nó đã được chép sang phiên này.` +
+    ' Tóm tắt ngắn kế hoạch hiện tại (chưa cần gọi tool) rồi hỏi tôi muốn chỉnh gì; khi tôi nói, chạy lại tool với thay đổi đó.',
   campaignSummary: (days: number) =>
     `[UI] Chương trình đã kết thúc sau ${days} ngày. Gọi fetch_campaign_performance với through_day=${days},` +
     ' tổng kết 3–5 dòng, rồi gợi ý kế hoạch mới từ kết quả này (chưa gọi design_plan).',
@@ -75,6 +75,7 @@ export function displayText(text: string): string {
   if (t.startsWith('Tự chọn đối tượng')) return 'Tính đối tượng tự chọn'
   if (t.startsWith('Chỉnh chương trình')) return t.match(/"(.*)"/)?.[1] ?? 'Chỉnh chương trình'
   if (t.startsWith('Chương trình đã kết thúc')) return 'Tổng kết và lên kế hoạch mới'
+  if (t.startsWith('Chỉnh kế hoạch từ chương trình')) return `Chỉnh kế hoạch ${t.match(/DRAFT-\w+/)?.[0] ?? ''}`.trim()
   if (t.startsWith('Áp dụng đề xuất: hạ min spend')) return 'Áp dụng: hạ min spend (min_spend_factor 0,85)'
   if (t.startsWith('Xác nhận ngành')) return t.split('.')[0]
   if (t.startsWith('Không ngành nào hợp')) return 'Không ngành nào hợp → benchmark tổng'
