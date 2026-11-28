@@ -1,7 +1,7 @@
-// Three routes (/, /login, /chat) on the History API; nginx and Vite serve index.html for any path.
+// Four routes (/, /login, /chat, /config) on the History API; nginx and Vite serve index.html for any path.
 import { useSyncExternalStore } from 'react'
 
-export const ROUTES = { home: '/', login: '/login', chat: '/chat' } as const
+export const ROUTES = { home: '/', login: '/login', chat: '/chat', config: '/config' } as const
 
 const listeners = new Set<() => void>()
 

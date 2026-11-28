@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { autoLogin, checkSession, logout, markLoggedOut } from './auth'
+import ConfigPage from './ConfigScreen'
 import Landing from './Landing'
 import './landing.css'
 import Login from './Login'
@@ -39,11 +40,11 @@ function App() {
     return () => controller.abort()
   }, [])
 
-  // Route guards: /chat needs a session, /login is skipped with one, unknown paths go home.
+  // Route guards: /chat and /config need a session, /login is skipped with one, unknown paths go home.
   useEffect(() => {
     const known = Object.values(ROUTES) as string[]
     if (!known.includes(path)) navigate(ROUTES.home, { replace: true })
-    else if (path === ROUTES.chat && auth === 'anonymous') navigate(ROUTES.login, { replace: true })
+    else if ((path === ROUTES.chat || path === ROUTES.config) && auth === 'anonymous') navigate(ROUTES.login, { replace: true })
     else if (path === ROUTES.login && auth === 'authenticated') navigate(ROUTES.chat, { replace: true })
   }, [path, auth])
 
@@ -64,6 +65,9 @@ function App() {
 
   if (path === ROUTES.chat && auth === 'authenticated') {
     return <Workspace onLogout={handleLogout} onSessionExpired={() => setAuth('anonymous')} />
+  }
+  if (path === ROUTES.config && auth === 'authenticated') {
+    return <ConfigPage onLogout={handleLogout} onSessionExpired={() => setAuth('anonymous')} />
   }
   if (path === ROUTES.login && auth === 'anonymous') {
     return (

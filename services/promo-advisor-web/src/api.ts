@@ -1,5 +1,5 @@
 import { API_BASE_URL } from './config'
-import type { AgentEvent, Catalog, Conversation, ConversationSummary, DataInfo, DataTable, Draft } from './types'
+import type { AgentEvent, CampaignSummary, CampaignView, Catalog, Conversation, ConversationSummary, DataInfo, DataTable, Draft, KnowledgeConfig } from './types'
 
 const API = `${API_BASE_URL}/api/v1`
 
@@ -62,6 +62,57 @@ export async function decideDraft(draftId: string, decision: 'approve' | 'reject
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({}),
   })
+  return json(res)
+}
+
+export async function getKnowledgeConfig(): Promise<KnowledgeConfig> {
+  return json(await fetch(`${API}/config`, { credentials: 'same-origin' }))
+}
+
+export class ValidationError extends Error {}
+
+// value null resets a field to the kit default.
+export async function updateKnowledgeConfig(changes: { path: string; value: number | boolean | null }[]): Promise<KnowledgeConfig> {
+  const res = await fetch(`${API}/config`, {
+    method: 'PUT',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ changes }),
+  })
+  if (res.status === 422) {
+    const body = (await res.json().catch(() => ({}))) as { detail?: unknown }
+    throw new ValidationError(typeof body.detail === 'string' ? body.detail : 'Giá trị không hợp lệ')
+  }
+  return json(res)
+}
+
+export async function listCampaigns(signal?: AbortSignal): Promise<CampaignSummary[]> {
+  return json(await fetch(`${API}/campaigns`, { credentials: 'same-origin', signal }))
+}
+
+// null when the conversation has no running campaign yet (draft not approved).
+export async function getCampaign(cid: string, day: number, draftId?: string | null, signal?: AbortSignal): Promise<CampaignView | null> {
+  const params = new URLSearchParams({ day: String(day) })
+  if (draftId) params.set('draft_id', draftId)
+  const res = await fetch(`${API}/conversations/${encodeURIComponent(cid)}/campaign?${params}`, { credentials: 'same-origin', signal })
+  if (res.status === 404) return null
+  return json(res)
+}
+
+export class ConflictError extends Error {}
+
+// Human-only update_campaign: apply a suggestion, pause / resume / end, or apply the latest estimate.
+export async function campaignAction(cid: string, action: string, day: number, draftId?: string | null): Promise<CampaignView> {
+  const res = await fetch(`${API}/conversations/${encodeURIComponent(cid)}/campaign/actions`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action, day, ...(draftId ? { draft_id: draftId } : {}) }),
+  })
+  if (res.status === 409) {
+    const body = (await res.json().catch(() => ({}))) as { detail?: string }
+    throw new ConflictError(body.detail ?? 'conflict')
+  }
   return json(res)
 }
 

@@ -20,7 +20,8 @@ import {
   voucherText,
 } from './format'
 import InputForm from './InputForm'
-import type { Catalog, DataInfo, Field, PanelState, Replay, TargetSetName, VoucherOption, Warning } from './types'
+import OwnerPlan from './OwnerPlan'
+import type { Catalog, DataInfo, Field, PanelState, Replay, TargetSetName, UiConfig, VoucherOption, Warning } from './types'
 import { targetRow, ui, type Change, type Decided } from './workflow'
 
 type Props = {
@@ -43,6 +44,9 @@ type Props = {
   onConfirmIndustry: (label: string, code: string) => void
   onDecide: (decision: 'approve' | 'reject') => void
   deciding: boolean
+  // "Chủ quán" mode (v3.1) when set: plain 3-step panel; otherwise the detailed "Nội bộ" cards.
+  owner?: UiConfig | null
+  onOpenCampaign?: () => void
 }
 
 const HIGHLIGHT = new Set(['MOCK_SOURCE', 'REPLAY_MOCK'])
@@ -452,7 +456,6 @@ function TargetCard(props: Props) {
               )
             })}
           </div>
-          <p className="muted-inline">Số cho voucher chính; làm tròn tới trăm, segment &lt;100 hiện "&lt;100". Không xuất danh sách user.</p>
           {t.assumptions.length > 0 && (
             <ul className="assumptions">
               {t.assumptions.map((a) => (
@@ -562,7 +565,7 @@ function ReplayCard({ state }: Pick<Props, 'state'>) {
         </table>
       </div>
       <p className="muted-inline sub">
-        {f.method} · campaign {r.campaign_id} ({r.data_origin === 'mock' ? 'mô phỏng' : r.data_origin})
+        {f.method} · campaign {r.campaign_id} ({r.data_origin})
       </p>
     </section>
   )
@@ -690,7 +693,7 @@ function WhoDecides({ state, decided }: Pick<Props, 'state' | 'decided'>) {
 
 const DRAFT_STATUS: Record<string, string> = {
   pending_approval: 'Chờ duyệt',
-  approved: 'Đã duyệt (sandbox)',
+  approved: 'Đã duyệt',
   rejected: 'Đã từ chối',
 }
 
@@ -733,7 +736,6 @@ function DraftCard({ state, onDecide, deciding }: Pick<Props, 'state' | 'onDecid
           {copied ? 'Đã sao chép' : 'Sao chép brief'}
         </button>
       </div>
-      <p className="muted-inline">Lưu trong DB sandbox của app. Không gọi API voucher production. Agent không bấm được nút Duyệt.</p>
     </section>
   )
 }
@@ -742,25 +744,24 @@ function DraftCard({ state, onDecide, deciding }: Pick<Props, 'state' | 'onDecid
 function dataLine(info: DataInfo | null): string {
   if (!info) return 'Data: CSV của team'
   const rows = (n: string) => num(info.tables.find((t) => t.name === n)?.rows ?? 0)
-  return `Data: CSV của team (mô phỏng) · ${rows('dim_merchant')} merchant · ${rows('campaign_history')} campaign · tool chạy trên server`
+  return `Data: CSV của team · ${rows('dim_merchant')} merchant · ${rows('campaign_history')} campaign · tool chạy trên server`
 }
 
 function PlanPanel(props: Props) {
   const { state, catalog, formOpen } = props
   const warnings = collectWarnings(state)
   const consent = warnings.find((w) => w.code === 'CONSENT_UNVERIFIED')
-  const t = state.target
   return (
     <section className="plan" aria-label="Plan panel">
-      <div className="plan-top">
-        <button type="button" className={`secondary small ${formOpen ? 'on' : ''}`} aria-expanded={formOpen} onClick={props.onToggleForm}>
-          Thông tin đầu vào
-        </button>
-        <button type="button" className="secondary small" onClick={props.onOpenData} disabled={!props.dataInfo}>
-          Xem data thô
-        </button>
-        <span className="muted-inline">{dataLine(props.dataInfo)}</span>
-      </div>
+      {/* "Thông tin đầu vào" lives in the pane toolbar (Workspace); raw data is for Nội bộ only. */}
+      {!props.owner && (
+        <div className="plan-top">
+          <button type="button" className="secondary small" onClick={props.onOpenData} disabled={!props.dataInfo}>
+            Xem data thô
+          </button>
+          <span className="muted-inline">{dataLine(props.dataInfo)}</span>
+        </div>
+      )}
       {formOpen && (
         <InputForm
           key={state.plan_version}
@@ -775,20 +776,34 @@ function PlanPanel(props: Props) {
       {!state.plan ? (
         <>
           <div className="empty">
-            <b>Plan khuyến mãi sẽ hiện ở đây</b>
+            <b>{props.owner ? 'Kế hoạch khuyến mãi sẽ hiện ở đây' : 'Plan khuyến mãi sẽ hiện ở đây'}</b>
             <p className="muted">
-              Mô tả merchant ở khung chat, hoặc bấm <b>Thông tin đầu vào</b> để điền form.
+              {props.owner ? 'Kể về quán ở khung chat' : 'Mô tả merchant ở khung chat'}, hoặc bấm <b>Thông tin đầu vào</b> để điền form.
             </p>
-            <Roles />
+            {!props.owner && <Roles />}
           </div>
           <DraftCard state={state} onDecide={props.onDecide} deciding={props.deciding} />
         </>
+      ) : props.owner ? (
+        <OwnerPlan
+          key={state.draft?.draft_id ?? 'plan'}
+          state={state}
+          cfg={props.owner}
+          catalog={catalog}
+          busy={props.busy}
+          warnings={warnings}
+          chosenTarget={props.chosenTarget}
+          onChooseTarget={props.onChooseTarget}
+          ages={props.ages}
+          gender={props.gender}
+          onSend={props.onSend}
+          onOpenForm={() => !formOpen && props.onToggleForm()}
+          onDecide={props.onDecide}
+          deciding={props.deciding}
+          onOpenCampaign={props.onOpenCampaign ?? (() => {})}
+        />
       ) : (
         <>
-          <p className="banner-mock">
-            <b>DỮ LIỆU MÔ PHỎNG.</b> Merchant, campaign và replay là mock ({state.plan.source}); pool từ aggregate theo quận
-            {t?.snapshot_date ? `, snapshot ${t.snapshot_date}` : ''}. Mọi số là ước tính từ benchmark, kèm mức confidence.
-          </p>
           <Header {...props} />
           <BenchmarkCard state={state} />
           <VoucherCard state={state} />
@@ -800,7 +815,7 @@ function PlanPanel(props: Props) {
           <DraftCard state={state} onDecide={props.onDecide} deciding={props.deciding} />
         </>
       )}
-      {consent && (
+      {consent && !props.owner && (
         <p className="footnote">
           * {consent.message}
           {consent.impact ? ` (${consent.impact})` : ''}. {consent.fix ?? 'Xác nhận với owner view USER_PROFILE.'}

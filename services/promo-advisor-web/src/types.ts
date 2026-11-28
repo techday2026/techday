@@ -87,7 +87,8 @@ export type IndustryResolution = {
   note?: string
 }
 
-export type TargetSetName = 'narrow' | 'recommended' | 'broad'
+export type TargetSetName = 'narrow' | 'recommended' | 'broad' | 'custom'
+export type Relation = 'active' | 'lapsed' | 'dormant' | 'never'
 
 export type TargetSet = {
   segments: string[]
@@ -98,12 +99,23 @@ export type TargetSet = {
   reach_score: number
 }
 
+// v3.1 user-picked audience (suggest_target custom_*).
+export type CustomDims = { relations: Relation[]; habit: 'all' | 'same'; near_only: boolean }
+
 export type Target = {
   estimate_source: string
   snapshot_date: string | null
   location: { city: string | null; districts: string[] | null; source?: string }
+  demographic?: { ages?: string[] | null; gender?: string | null } | null
+  custom_dims?: CustomDims | null
   segments: Record<string, number>
-  options: { option_id: string; vc_stock: number; targeting: Record<TargetSetName, TargetSet>; warnings: Warning[] }[]
+  options: {
+    option_id: string
+    vc_stock: number
+    demand_expected_redeem_s3?: number
+    targeting: Partial<Record<TargetSetName, TargetSet>>
+    warnings: Warning[]
+  }[]
   warnings: Warning[]
   assumptions: string[]
 }
@@ -112,12 +124,13 @@ export type Replay = {
   campaign_id: string
   through_day: number
   duration_days: number
-  plan?: { forecast_redeems_total?: number }
-  days: { day: number; redeems: number; cost_vnd: number; budget_used_pct: number }[]
+  plan?: { forecast_redeems_total?: number; planned_budget?: number; effective_discount?: number; vc_stock?: number }
+  days: { day: number; redeems: number; cost_vnd: number; gmv_vnd?: number; budget_used_pct: number }[]
   forecast_vs_actual: { redeems_forecast: number; redeems_actual: number; delta_pct: number; method: string }
   signals: {
     pace_vs_plan: number
     budget_used_pct: number
+    budget_burn_vs_prorata?: number | null
     min_spend_over_aov: number
     segments: { segment: string; delivery: number; redeems: number; conv_rate: number }[]
     top_hours: number[]
@@ -147,7 +160,103 @@ export type PanelState = {
   target: Target | null
   target_stale: boolean
   replay: Replay | null
+  monitor?: Monitor | null
+  estimate?: Estimate | null
+  campaign?: Campaign | null
   draft: Draft | null
+}
+
+// v3.2 running campaign ------------------------------------------------------
+export type Suggestion = { key: string; level: 'r' | 'w' | 'g' | 'i'; title: string; why: string; effect: string; actions: string[] }
+
+export type Monitor = { campaign_id: string; day: number; suggestions: Suggestion[]; auto_actions: string[] }
+
+export type Projection = {
+  daily: number
+  total_redeems: number
+  total_cost_vnd: number
+  cost_per_redeem_vnd: number
+  budget_vnd: number
+  budget_exhausted_day: number | null
+}
+
+export type CampaignVoucher = {
+  voucher_type: string
+  voucher_scope?: string
+  discount_amount: number | null
+  discount_pct: number | null
+  cap_amount: number | null
+  min_spend: number
+}
+
+export type Estimate = {
+  campaign_id: string
+  through_day: number
+  voucher_before: CampaignVoucher
+  voucher_after: CampaignVoucher
+  before: Projection
+  after: Projection
+  method: string
+  warnings: { code: string; message: string }[]
+}
+
+export type CampaignStatus = 'running' | 'paused' | 'ended'
+
+export type AppliedChange = {
+  day: number
+  action: string
+  label: string
+  before?: Projection
+  after?: Projection
+  warnings?: { code: string; message: string }[]
+}
+
+export type Campaign = {
+  campaign_id: string
+  draft_id: string
+  status: CampaignStatus
+  applied: AppliedChange[]
+  started_at?: string | null
+}
+
+// GET /api/v1/campaigns: one row per draft. Approved drafts are campaigns (running / paused / ended);
+// the others keep their draft status.
+export type ListStatus = CampaignStatus | 'pending_approval' | 'rejected'
+
+export type CampaignSummary = {
+  conversation_id: string
+  title: string
+  merchant_name: string | null
+  campaign_id: string
+  draft_id: string
+  kind: 'campaign' | 'draft'
+  status: ListStatus
+  // false when the conversation was deleted (nothing left to open)
+  available: boolean
+  is_current: boolean
+  created_at: string | null
+  started_at: string | null
+  updated_at: string
+  applied_count: number
+  objective: string | null
+  budget_vnd: number | null
+  days: number | null
+  primary: VoucherOption | null
+}
+
+export type DataLevel = { key: string; label: string; note: string; on: boolean }
+
+export type CampaignView = {
+  campaign: Campaign
+  // the conversation's latest campaign: the only one the agent's estimate applies to
+  is_current?: boolean
+  day: number
+  duration_days: number
+  replay: Replay
+  monitor: Monitor
+  projection: Projection | null
+  data_levels: DataLevel[]
+  entry?: AppliedChange
 }
 
 export type AgentEvent =
@@ -174,6 +283,102 @@ export const EMPTY_STATE: PanelState = {
 
 export type CodeLabel = { code: string; label: string }
 
+export type ObjectiveOption = CodeLabel & { include_buckets?: string[]; exclude_buckets?: string[] }
+
+// knowledge/ui_copy.yaml (v3.1/v3.2), shared by the web and the agent. Only the parts the UI reads are typed.
+type Labelled = { title: string; desc?: string; button?: string }
+export type UiCopy = {
+  modes: { merchant: string; internal: string }
+  glossary: Record<string, string>
+  confidence: Record<string, string>
+  objective_why: Record<string, string>
+  voucher_type: { fixed_amount: string; percent_with_cap: string; product_scope_suffix: string }
+  steps: { key: 'offer' | 'audience' | 'review'; title: string; next_button?: string; primary_button?: string; secondary_button?: string }[]
+  summary_card: { title: string; numbers: string[]; footnote: string; pool_tooltip: string }
+  quick_adjust: Record<string, string>
+  audience_dimensions: {
+    key: string
+    label: string
+    options?: Record<string, string>
+    no_data_note?: string
+    note?: string
+    status?: string
+  }[]
+  industry_noun: Record<string, string>
+  target_sets: Record<'recommended' | 'narrow' | 'broad' | 'custom', Labelled>
+  audience_meter: Record<'too_small' | 'ok' | 'too_broad', { when: string; label: string }>
+  warnings_plain: { order: string[]; internal_only: string[]; footnote_always: string } & Record<string, unknown>
+  replay_plain: {
+    banner: string
+    headline: string
+    segment_low: string
+    min_spend_ok: string
+    min_spend_high: string
+    top_hours: string
+    actions: Record<string, string>
+    segment_names: Record<string, string>
+  }
+  navigation: string[]
+  campaign_status: Record<string, string>
+  campaign_screen: {
+    kpis: string[]
+    chart: string
+    by_segment_columns: string[]
+    suggestions_title: string
+    suggestion_effect_prefix: string
+    history_title: string
+    ended_title: string
+    ended_reuse: string
+    data_level_title: string
+    data_level_labels: Record<string, string>
+    data_level_hint: string
+  }
+  adjust_chat: {
+    title: string
+    placeholder: string
+    ask_ambiguous: string
+    estimated: string
+    table_rows: string[]
+    method_note: string
+    applied: string
+    warnings: Record<string, string>
+  }
+  config_screen: { intro: string; tabs: string[]; reset: string }
+}
+
+export type UiConfig = {
+  copy: UiCopy
+  flow: { confirm_industry: boolean; allow_custom_audience: boolean; require_replay_before_submit: boolean; agent_can_approve: boolean }
+  thresholds: Record<string, number>
+  automation: Record<string, number | boolean>
+  actions: Record<string, { label: string; change?: string }>
+  rules: Record<string, { level: string; title: string; actions?: string[]; effect?: string }>
+  data_levels: { key: string; label: string; note: string }[]
+}
+
+// GET /api/v1/config: the agent's editable rules (kit knowledge/*.yaml + saved overrides).
+export type ConfigField = {
+  path: string // "file:dotted.key"
+  file: string
+  key: string
+  kind: 'number' | 'bool'
+  default: number | boolean
+  value: number | boolean
+  changed: boolean
+  locked: boolean
+  help: string
+}
+
+export type ConfigChangeLog = { at: string; path: string; before: unknown; after: unknown; reset: boolean }
+
+export type KnowledgeConfig = {
+  kit_version: string
+  tabs: { files: string[]; fields: ConfigField[] }[]
+  objectives: Record<string, { label: string; eligibility: Record<string, unknown> }>
+  history: ConfigChangeLog[]
+  changed?: { path: string; before: unknown; after: unknown; reset: boolean }[]
+}
+
 export type CatalogMerchant = {
   merchant_id: string
   merchant_name: string
@@ -187,10 +392,11 @@ export type CatalogMerchant = {
 export type Catalog = {
   industries: CodeLabel[]
   scales: string[]
-  objectives: CodeLabel[]
+  objectives: ObjectiveOption[]
   districts: Record<string, string[]>
   age_groups: string[]
   merchants: CatalogMerchant[]
+  ui?: UiConfig
 }
 
 export type DataInfo = { source: string; tables: { name: string; rows: number }[] }

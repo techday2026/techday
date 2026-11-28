@@ -3,7 +3,7 @@
 // Every action that changes numbers asks the agent to re-run the tool, so replies quote fresh tool
 // output instead of numbers remembered from earlier turns.
 import { CONFIDENCE_LABEL, PREFERENCE_LABEL, SET_LABEL, kfmt, num, pct, roundPool, voucherText } from './format'
-import type { PanelState, TargetSet, TargetSetName, VoucherOption } from './types'
+import type { CustomDims, PanelState, TargetSet, TargetSetName, VoucherOption } from './types'
 
 export type Decided = {
   industry: boolean
@@ -44,6 +44,17 @@ export const ui = {
     `[UI] Lọc tệp: ages=${JSON.stringify(ages)}, gender=${gender || 'mọi giới'}.` +
     ' Chạy lại suggest_target (giữ khu vực như lần trước) với bộ lọc này và cho biết tệp còn bao nhiêu.',
   computeTarget: () => '[UI] Tính tệp khách (suggest_target) cho plan hiện tại.',
+  customTarget: (dims: CustomDims, location: string, ages: string[], gender: string) =>
+    `[UI] Tự chọn đối tượng: custom_relations=${JSON.stringify(dims.relations)}, custom_habit=${dims.habit},` +
+    ` custom_near_only=${dims.near_only}, location=${location ? JSON.stringify(location) : 'giữ như lần trước'},` +
+    ` ages=${JSON.stringify(ages)}, gender=${gender || 'mọi giới'}. Chạy lại suggest_target với đúng các tiêu chí này` +
+    ' và cho biết đối tượng tự chọn nhắm tới khoảng bao nhiêu người, có đủ cho số voucher không.',
+  adjustCampaign: (text: string, day: number) =>
+    `[UI] Chỉnh chương trình đang chạy (đang xem ngày ${day}): "${text}". Nếu rõ ý thì gọi` +
+    ` estimate_campaign_change với through_day=${day}; câu mơ hồ thì hỏi lại ngân sách hay mức giảm. Chưa áp dụng gì.`,
+  campaignSummary: (days: number) =>
+    `[UI] Chương trình đã kết thúc sau ${days} ngày. Gọi fetch_campaign_performance với through_day=${days},` +
+    ' tổng kết 3–5 dòng, rồi gợi ý kế hoạch mới từ kết quả này (chưa gọi design_plan).',
   form: (input: Record<string, unknown>, location: string, hasTarget: boolean) =>
     `[UI] Người dùng sửa thông tin đầu vào qua form. Input: ${JSON.stringify(input)}. Khu vực: ${location || 'theo khu vực merchant'}.` +
     ' Gọi lại get_industry_benchmark nếu ngành, merchant hoặc mục tiêu đổi, rồi design_plan với đúng input này' +
@@ -61,6 +72,9 @@ export function displayText(text: string): string {
   if (t.startsWith('So sánh')) return 'So sánh các phương án'
   if (t.startsWith('What-if')) return `Nếu ngân sách còn ${t.match(/\(([^)]+)\)/)?.[1] ?? ''} thì sao?`
   if (t.startsWith('Lọc tệp')) return 'Lọc lại tệp khách'
+  if (t.startsWith('Tự chọn đối tượng')) return 'Tính đối tượng tự chọn'
+  if (t.startsWith('Chỉnh chương trình')) return t.match(/"(.*)"/)?.[1] ?? 'Chỉnh chương trình'
+  if (t.startsWith('Chương trình đã kết thúc')) return 'Tổng kết và lên kế hoạch mới'
   if (t.startsWith('Áp dụng đề xuất: hạ min spend')) return 'Áp dụng: hạ min spend (min_spend_factor 0,85)'
   if (t.startsWith('Xác nhận ngành')) return t.split('.')[0]
   if (t.startsWith('Không ngành nào hợp')) return 'Không ngành nào hợp → benchmark tổng'

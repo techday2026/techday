@@ -1,4 +1,5 @@
 import type { Catalog, PanelState, VoucherOption } from '../types'
+import { UI_CONFIG } from './ui-config'
 
 const voucher = (over: Partial<VoucherOption>): VoucherOption => ({
   option_id: 'P',
@@ -126,4 +127,5 @@ export const CATALOG: Catalog = {
     { merchant_id: 'M00002', merchant_name: 'Coffee Sen 002', industry: 'fnb_cafe_tea', scale: 'chain', region: 'DN', has_customers: false },
     { merchant_id: 'M00003', merchant_name: 'Coffee Nắng 003', industry: 'fnb_cafe_tea', scale: 'small', region: 'HCM', has_customers: true },
   ],
+  ui: UI_CONFIG,
 }

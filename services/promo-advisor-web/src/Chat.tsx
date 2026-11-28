@@ -152,10 +152,9 @@ function Chat({ messages, busy, ready, internal, examples, chips, onSend }: Prop
         <Bubble m={welcome} internal={internal}>
           <p>
             Chào bạn! Mình là <b>Promotion Advisor</b>. Bạn mô tả merchant, mục tiêu và ngân sách; mình gọi các tool
-            (script của team DA, chạy trên server với dữ liệu mô phỏng) để tra benchmark, thiết kế voucher, tính tệp
+            (script của team DA, chạy trên server) để tra benchmark, thiết kế voucher, tính tệp
             khách và soạn draft. <b>Mọi quyết định do bạn chốt</b>, kể cả duyệt draft.
           </p>
-          <p className="muted-inline">Agent dùng LLM để hiểu câu chat và giải thích; mọi con số đến từ tool.</p>
           {messages.length === 0 && (
             <Chips
               row={{ label: 'Câu mẫu', items: examples.map((e) => ({ label: e, onClick: () => onSend(e) })) }}
@@ -177,7 +176,7 @@ function Chat({ messages, busy, ready, internal, examples, chips, onSend }: Prop
         <textarea
           id="composer-input"
           rows={2}
-          placeholder="Mô tả merchant, mục tiêu, ngân sách… (Enter để gửi, Shift+Enter xuống dòng)"
+          placeholder="Mô tả quán, mục tiêu, ngân sách…"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={onKeyDown}

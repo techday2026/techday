@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
+import { useCallback, useEffect, useReducer, useRef, useState, type CSSProperties } from 'react'
 import {
   NotFoundError,
   UnauthorizedError,
@@ -9,14 +9,28 @@ import {
   getDataInfo,
   sendMessage,
 } from './api'
+import CampaignList from './CampaignList'
+import CampaignScreen from './CampaignScreen'
 import Chat, { SAMPLE_PROMPT, type ChatMessage, type ChipRow } from './Chat'
+import { fill, industryNoun } from './copy'
 import DataViewer from './DataViewer'
 import HistoryMenu from './HistoryMenu'
-import Link from './Link'
-import { ROUTES } from './router'
 import { SET_LABEL, num, roundPool } from './format'
 import PlanPanel from './PlanPanel'
-import { EMPTY_STATE, type AgentEvent, type Catalog, type DataInfo, type Field, type TranscriptEntry, type PanelState, type TargetSetName } from './types'
+import Sidebar, { type Screen } from './Sidebar'
+import Splitter from './Splitter'
+import { readChatWidth, saveChatWidth } from './chatWidth'
+import {
+  EMPTY_STATE,
+  type AgentEvent,
+  type CampaignView,
+  type Catalog,
+  type DataInfo,
+  type Field,
+  type TranscriptEntry,
+  type PanelState,
+  type TargetSetName,
+} from './types'
 import {
   NO_DECISIONS,
   diff,
@@ -30,6 +44,7 @@ import {
 } from './workflow'
 
 type Props = { onLogout: () => void; onSessionExpired: () => void }
+
 
 const BASE_EXAMPLES = [
   SAMPLE_PROMPT,
@@ -131,6 +146,12 @@ function Workspace({ onLogout, onSessionExpired }: Props) {
   const [busy, setBusy] = useState(false)
   const [deciding, setDeciding] = useState(false)
   const [internal, setInternal] = useState(false)
+  const [screen, setScreen] = useState<Screen>('plan')
+  const [chatWidth, setChatWidth] = useState(readChatWidth)
+  // Chương trình: the list of all campaigns, or one campaign's dashboard (this conversation's).
+  const [campaignDetail, setCampaignDetail] = useState(false)
+  // which campaign of the open conversation the dashboard shows (null = its current one)
+  const [campaignDraft, setCampaignDraft] = useState<string | null>(null)
   const [formOpen, setFormOpen] = useState(false)
   const [decided, setDecided] = useState<Decided>(NO_DECISIONS)
   const [ages, setAges] = useState<string[]>([])
@@ -188,7 +209,7 @@ function Workspace({ onLogout, onSessionExpired }: Props) {
   }
 
   // Clears the page and loads another conversation (id) or a new one (null).
-  function openConversation(id: string | null) {
+  function openConversation(id: string | null, keepScreen = false) {
     abortRef.current?.abort()
     setStartError(null)
     setConversationId(null)
@@ -198,6 +219,7 @@ function Workspace({ onLogout, onSessionExpired }: Props) {
     setAges([])
     setGender('')
     setFormOpen(false)
+    if (!keepScreen) setScreen('plan')
     setRequest((r) => ({ id, n: r.n + 1 }))
   }
 
@@ -273,12 +295,20 @@ function Workspace({ onLogout, onSessionExpired }: Props) {
       try {
         const updated = await decideDraft(draft.draft_id, decision)
         dispatch({ type: 'patch', patch: { draft: updated } })
-        if (decision === 'approve') decide('approve')
+        if (decision === 'approve') {
+          decide('approve')
+          // The API starts the (simulated) campaign on approval: reload the state that carries it.
+          if (conversationId) {
+            getConversation(conversationId)
+              .then((conv) => dispatch({ type: 'patch', patch: { campaign: conv.state.campaign ?? null } }))
+              .catch((err: unknown) => console.error('reload after approval', err))
+          }
+        }
         addLocal('user', `${decision === 'approve' ? 'Duyệt' : 'Từ chối'} ${draft.draft_id}`)
         addLocal(
           'assistant',
           decision === 'approve'
-            ? 'Draft đã được bạn duyệt (sandbox, không gọi API voucher production).'
+            ? 'Kế hoạch đã được duyệt, chương trình bắt đầu chạy: xem ở mục **Chương trình**.'
             : 'Đã ghi nhận từ chối. Bạn muốn chỉnh gì?',
         )
       } catch (err) {
@@ -288,7 +318,7 @@ function Workspace({ onLogout, onSessionExpired }: Props) {
         setDeciding(false)
       }
     },
-    [onSessionExpired, panel.draft],
+    [conversationId, onSessionExpired, panel.draft],
   )
 
   function confirmIndustry(label: string, code: string) {
@@ -302,6 +332,13 @@ function Workspace({ onLogout, onSessionExpired }: Props) {
   }
 
   // The "Bạn quyết" row under the latest agent reply depends on where the flow is.
+  const uiCfg = catalog?.ui ?? null
+  // "Chủ quán" (default) shows the plain 3-step panel; "Nội bộ" the detailed tool output.
+  const owner = internal ? null : uiCfg
+  const modes = uiCfg?.copy.modes ?? { merchant: 'Chủ quán', internal: 'Nội bộ' }
+  const nav = uiCfg?.copy.navigation ?? ['Lên kế hoạch', 'Chương trình', 'Cấu hình (Nội bộ)']
+  const shownScreen: Screen = screen
+
   const chips = ((): ChipRow | null => {
     const last = [...messages].reverse().find((m) => m.role === 'assistant')
     if (!last || last.pending) return null
@@ -322,6 +359,7 @@ function Workspace({ onLogout, onSessionExpired }: Props) {
       }
     }
     if (!panel.plan) return null
+    const c = owner?.copy
     const replayTurn = last.trace.some((t) => t.name === 'fetch_campaign_performance' && t.ok)
     const replay = panel.replay
     if (replayTurn && replay) {
@@ -331,7 +369,9 @@ function Workspace({ onLogout, onSessionExpired }: Props) {
         ...(chosenTarget !== 'narrow' && narrow
           ? [
               {
-                label: 'Thu hẹp tệp → Hẹp',
+                label: c
+                  ? fill(c.replay_plain.actions.narrow, { industry_noun: industryNoun(panel.plan.plan_version_inputs.industry, c) })
+                  : 'Thu hẹp tệp → Hẹp',
                 onClick: () => {
                   decide('replay')
                   chooseTarget('narrow')
@@ -351,7 +391,7 @@ function Workspace({ onLogout, onSessionExpired }: Props) {
         ...((panel.plan.plan_version_inputs.min_spend_factor ?? 1) === 1
           ? [
               {
-                label: 'Hạ min spend (min_spend_factor 0,85)',
+                label: c ? c.replay_plain.actions.min_spend : 'Hạ min spend (min_spend_factor 0,85)',
                 onClick: () => {
                   decide('replay')
                   void send(ui.lowerMinSpend())
@@ -360,7 +400,7 @@ function Workspace({ onLogout, onSessionExpired }: Props) {
             ]
           : []),
         {
-          label: 'Giữ nguyên',
+          label: c ? c.replay_plain.actions.keep : 'Giữ nguyên',
           onClick: () => {
             decide('replay')
             addLocal('user', 'Giữ nguyên plan')
@@ -380,9 +420,9 @@ function Workspace({ onLogout, onSessionExpired }: Props) {
       items: [
         ...(
           [
-            ['balanced', 'Cân bằng'],
-            ['roi', 'Ưu tiên ROI'],
-            ['growth', 'Ưu tiên tăng trưởng'],
+            ['balanced', c?.quick_adjust.balanced ?? 'Cân bằng'],
+            ['roi', c?.quick_adjust.roi ?? 'Ưu tiên ROI'],
+            ['growth', c?.quick_adjust.growth ?? 'Ưu tiên tăng trưởng'],
           ] as const
         )
           .filter(([k]) => k !== pref)
@@ -402,16 +442,35 @@ function Workspace({ onLogout, onSessionExpired }: Props) {
         },
         { label: 'So sánh phương án', onClick: () => void send(ui.compare()) },
         {
-          label: 'Chạy thử 7 ngày (replay)',
+          label: c ? c.steps[2].secondary_button! : 'Chạy thử 7 ngày (replay)',
           onClick: () => {
             decide('replay')
             void send(ui.replay(7))
           },
         },
-        { label: `Chốt plan → tạo draft (tệp ${SET_LABEL[chosenTarget]})`, onClick: () => void send(ui.finalize(chosenTarget)) },
+        ...(c && !targetRow(panel, 'P', chosenTarget)
+          ? []
+          : [
+              {
+                label: c
+                  ? `${c.steps[2].primary_button} (${c.target_sets[chosenTarget].title})`
+                  : `Chốt plan → tạo draft (tệp ${SET_LABEL[chosenTarget]})`,
+                onClick: () => void send(ui.finalize(chosenTarget)),
+              },
+            ]),
       ],
     }
   })()
+
+  function onApplied(label: string, view: CampaignView) {
+    dispatch({
+      type: 'patch',
+      patch: { campaign: view.campaign, ...(view.entry?.action === 'apply_estimate' ? { estimate: null } : {}) },
+    })
+    addLocal('user', `Áp dụng: ${label}`)
+    const applied = uiCfg?.copy.adjust_chat.applied
+    addLocal('assistant', applied ? fill(applied, { day: view.entry?.day ?? view.day, change: label.toLowerCase() }) : `Đã áp dụng: ${label}`)
+  }
 
   const prev = versions[versions.length - 2]
   const cur = versions[versions.length - 1]
@@ -419,88 +478,157 @@ function Workspace({ onLogout, onSessionExpired }: Props) {
 
   return (
     <div className={`workspace ${internal ? 'internal' : ''}`}>
-      <header className="topbar">
-        <Link to={ROUTES.home} className="brand-link" aria-label="Promo Advisor, trang chủ">
-          <span className="logo" aria-hidden="true">
-            P
-          </span>
-          <span className="brand">
-            <strong>Merchant Promotion Advisor Agent</strong>
-            <span className="muted-inline">Agent đề xuất, người quyết định: voucher và tệp khách</span>
-          </span>
-        </Link>
-        <span className="badge strong">Dữ liệu mô phỏng</span>
-        <span className="topbar-spacer" />
-        <div className="seg" role="group" aria-label="Chế độ xem">
-          <button type="button" aria-pressed={!internal} className={!internal ? 'on' : ''} onClick={() => setInternal(false)}>
-            Operator view
-          </button>
-          <button type="button" aria-pressed={internal} className={internal ? 'on' : ''} onClick={() => setInternal(true)}>
-            Internal view
-          </button>
-        </div>
-        <HistoryMenu
-          currentId={conversationId}
-          disabled={busy}
-          onOpen={(id) => openConversation(id)}
-          onDeleted={(id) => {
-            if (id === conversationId) openConversation(null)
-          }}
-          onSessionExpired={onSessionExpired}
-        />
-        <button type="button" className="secondary small" onClick={() => openConversation(null)}>
-          Phiên mới
-        </button>
-        <button type="button" className="secondary small" onClick={onLogout}>
-          Đăng xuất
-        </button>
-      </header>
-      {startError && (
-        <p className="error banner" role="alert">
-          {startError}
-        </p>
-      )}
-      <main className="split">
-        <Chat
-          messages={messages}
-          busy={busy}
-          ready={conversationId !== null}
-          internal={internal}
-          examples={examplesFor(catalog)}
-          chips={chips}
-          onSend={(t) => void send(t)}
-        />
-        <PlanPanel
-          state={panel}
-          catalog={catalog}
-          dataInfo={dataInfo}
-          onOpenData={() => setDataOpen(true)}
-          busy={busy || !conversationId}
-          decided={effectiveDecided}
-          changes={changes}
-          chosenTarget={chosenTarget}
-          onChooseTarget={chooseTarget}
-          ages={ages}
-          gender={gender}
-          onFilter={(a, g) => {
-            setAges(a)
-            setGender(g)
-            void send(ui.filterTarget(a, g))
-          }}
-          formOpen={formOpen}
-          onToggleForm={() => setFormOpen((o) => !o)}
-          onSubmitForm={(input, location) => {
-            decide('info')
-            if ((input as { industry_confirmed?: boolean }).industry_confirmed) decide('industry')
-            setFormOpen(false)
-            void send(ui.form(input, location, panel.target != null))
-          }}
-          onSend={(t) => void send(t)}
-          onConfirmIndustry={confirmIndustry}
-          onDecide={(d) => void decideDraftAction(d)}
-          deciding={deciding}
-        />
-      </main>
+      <Sidebar
+        screen={shownScreen}
+        onScreen={(s) => {
+          setScreen(s)
+          setCampaignDetail(false)
+        }}
+        campaignRunning={panel.campaign != null}
+        internal={internal}
+        onMode={setInternal}
+        labels={{ ...modes, config: 'Cấu hình', campaign: nav[1] }}
+        onLogout={onLogout}
+      />
+      <div className="workspace-main">
+        {startError && (
+          <p className="error banner" role="alert">
+            {startError}
+          </p>
+        )}
+        {/* The campaign screen is a dashboard: no chat column; its adjust box shows the agent's reply. */}
+        <main
+          className={`split ${shownScreen === 'campaign' ? 'solo' : ''}`}
+          style={{ '--chat-w': `${chatWidth}%` } as CSSProperties}
+        >
+          {shownScreen === 'plan' && (
+            <Chat
+              messages={messages}
+              busy={busy}
+              ready={conversationId !== null}
+              internal={internal}
+              examples={examplesFor(catalog)}
+              chips={chips}
+              onSend={(t) => void send(t)}
+            />
+          )}
+          {shownScreen === 'plan' && (
+            <Splitter
+              value={chatWidth}
+              onChange={(w) => {
+                setChatWidth(w)
+                saveChatWidth(w)
+              }}
+            />
+          )}
+          <div className="pane">
+            {/* Toolbar of the right half: stays put while the panel below scrolls. */}
+            <div className="pane-bar" role="toolbar" aria-label="Phiên làm việc">
+              {shownScreen === 'plan' && (
+                <button
+                  type="button"
+                  className={`secondary small ${formOpen ? 'on' : ''}`}
+                  aria-expanded={formOpen}
+                  onClick={() => setFormOpen((o) => !o)}
+                >
+                  Thông tin đầu vào
+                </button>
+              )}
+              <span className="topbar-spacer" />
+              <HistoryMenu
+                currentId={conversationId}
+                disabled={busy}
+                onOpen={(id) => openConversation(id)}
+                onDeleted={(id) => {
+                  if (id === conversationId) openConversation(null)
+                }}
+                onSessionExpired={onSessionExpired}
+              />
+              <button type="button" className="secondary small" onClick={() => openConversation(null)}>
+                Phiên mới
+              </button>
+            </div>
+            {shownScreen === 'campaign' && uiCfg && !campaignDetail ? (
+              <section className="plan" aria-label="Chương trình">
+                <CampaignList
+                  cfg={uiCfg}
+                  currentId={panel.campaign ? conversationId : null}
+                  onSessionExpired={onSessionExpired}
+                  onOpen={(row) => {
+                    if (row.kind === 'draft') {
+                      // a draft is decided at the review step of its plan
+                      if (row.conversation_id !== conversationId) openConversation(row.conversation_id)
+                      else setScreen('plan')
+                      return
+                    }
+                    if (row.conversation_id !== conversationId) openConversation(row.conversation_id, true)
+                    setCampaignDraft(row.draft_id)
+                    setCampaignDetail(true)
+                  }}
+                />
+              </section>
+            ) : shownScreen === 'campaign' && uiCfg ? (
+              <section className="plan" aria-label="Chương trình">
+                <CampaignScreen
+                  key={`${conversationId ?? 'none'}|${campaignDraft ?? 'current'}`}
+                  draftId={campaignDraft}
+                  onBack={() => setCampaignDetail(false)}
+                  conversationId={conversationId}
+                  state={panel}
+                  cfg={uiCfg}
+                  busy={busy || !conversationId}
+                  internal={internal}
+                  onSend={(t) => void send(t)}
+                  onApplied={onApplied}
+              lastReply={messages.at(-1)?.role === 'assistant' ? messages.at(-1)! : null}
+                  onSessionExpired={onSessionExpired}
+                  onPlanNew={(days) => {
+                    setScreen('plan')
+                    void send(ui.campaignSummary(days))
+                  }}
+                />
+              </section>
+            ) : (
+            <PlanPanel
+              owner={owner}
+              onOpenCampaign={() => {
+                setScreen('campaign')
+                setCampaignDraft(null)
+                setCampaignDetail(true)
+              }}
+              state={panel}
+              catalog={catalog}
+              dataInfo={dataInfo}
+              onOpenData={() => setDataOpen(true)}
+              busy={busy || !conversationId}
+              decided={effectiveDecided}
+              changes={changes}
+              chosenTarget={chosenTarget}
+              onChooseTarget={chooseTarget}
+              ages={ages}
+              gender={gender}
+              onFilter={(a, g) => {
+                setAges(a)
+                setGender(g)
+                void send(ui.filterTarget(a, g))
+              }}
+              formOpen={formOpen}
+              onToggleForm={() => setFormOpen((o) => !o)}
+              onSubmitForm={(input, location) => {
+                decide('info')
+                if ((input as { industry_confirmed?: boolean }).industry_confirmed) decide('industry')
+                setFormOpen(false)
+                void send(ui.form(input, location, panel.target != null))
+              }}
+              onSend={(t) => void send(t)}
+              onConfirmIndustry={confirmIndustry}
+              onDecide={(d) => void decideDraftAction(d)}
+              deciding={deciding}
+            />
+            )}
+          </div>
+        </main>
+      </div>
       {dataOpen && dataInfo && <DataViewer info={dataInfo} onClose={() => setDataOpen(false)} />}
     </div>
   )
