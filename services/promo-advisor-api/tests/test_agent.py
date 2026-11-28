@@ -665,7 +665,7 @@ def test_approved_draft_starts_campaign_and_human_applies_changes(
     assert row["budget_vnd"] == 10_000_000 and row["primary"]["voucher_type"]
     assert row["started_at"] and row["applied_count"] == 0
     assert "WEAK_SEGMENT" in {s["key"] for s in view["monitor"]["suggestions"]}
-    assert all("hour_histogram" not in d for d in view["replay"]["days"])
+    assert all(sum(d["hour_histogram"]) == d["redeems"] for d in view["replay"]["days"])
     assert [lvl["key"] for lvl in view["data_levels"]] == ["campaign", "momo_txn", "total_revenue"]
 
     url = f"/api/v1/conversations/{cid}/campaign/actions"
@@ -835,3 +835,51 @@ def test_data_endpoints_read_postgres_and_import_is_validated(
     finally:
         assert client.post("/api/v1/data/merchant_location/reset").status_code == 200
     kitdata.versions()
+
+
+def test_edit_a_program_in_a_new_conversation_and_estimate_any_campaign(
+    http: tuple[TestClient, FakeClient], store: Store
+) -> None:
+    from app import campaign
+    from app.tools import ToolRunner
+
+    client, _ = http
+    client.post("/api/v1/auth/login", json={"password": "test-password"})
+    cid = client.post("/api/v1/conversations").json()["id"]
+    res = client.post(f"/api/v1/conversations/{cid}/messages", json={"text": "chốt plan"})
+    first = [json.loads(x) for x in res.text.splitlines() if x][-2]["state"]["draft"]
+    assert client.post("/api/v1/drafts/nope/edit").status_code == 404
+
+    # a new conversation with the plan, pointing at the program it edits
+    forked = client.post(f"/api/v1/drafts/{first['draft_id']}/edit")
+    assert forked.status_code == 201
+    new = forked.json()
+    assert new["id"] != cid and new["state"]["source_draft"] == first["draft_id"]
+    assert new["state"]["plan"]["totals"]["redeems"] > 0 and new["state"]["draft"] is None
+    _, new_state = store.load_conversation(new["id"])
+    assert "campaigns" not in new_state and new_state["target"]  # the plan, not the campaign
+    assert store.conversation_meta(new["id"])["title"].startswith(f"Chỉnh {first['draft_id']}")
+
+    # two campaigns in one conversation: the older one can be estimated and adjusted too
+    client.post(f"/api/v1/drafts/{first['draft_id']}/approve", json={})
+    payload = store.get_draft(first["draft_id"])["payload"]
+    second = store.create_draft(cid, payload, "brief 2")
+    client.post(f"/api/v1/drafts/{second['draft_id']}/approve", json={})
+    _, state = store.load_conversation(cid)
+    runner = ToolRunner(store, cid, state)
+    est = runner.run(
+        "estimate_campaign_change",
+        {"through_day": 7, "budget_mul": 1.2, "draft_id": first["draft_id"]},
+    )
+    assert est["draft_id"] == first["draft_id"]
+    with pytest.raises(Exception, match="không có chương trình"):
+        runner.run(
+            "estimate_campaign_change",
+            {"through_day": 7, "budget_mul": 1.2, "draft_id": "DRAFT-00000000"},
+        )
+    # the estimate applies to its own campaign only
+    with pytest.raises(campaign.CampaignError, match="ước tính đang mở là của chương trình"):
+        campaign.act(state, "apply_estimate", 7, second["draft_id"])
+    entry = campaign.act(state, "apply_estimate", 7, first["draft_id"])
+    assert entry["after"]["budget_vnd"] == est["after"]["budget_vnd"]
+    assert campaign.get(state, second["draft_id"])["applied"] == []

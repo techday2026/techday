@@ -2,11 +2,19 @@ import asyncio
 import json
 import logging
 from collections.abc import Iterator
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, status
 from fastapi.responses import PlainTextResponse, StreamingResponse
-from pydantic import BaseModel, Field, StrictBool, StrictFloat, StrictInt
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictBool,
+    StrictFloat,
+    StrictInt,
+    model_validator,
+)
 
 from app import campaign, kit, kitdata, knowledge
 from app.agent import Agent, public_state
@@ -58,6 +66,23 @@ class CampaignActionRequest(BaseModel):
     day: int = Field(ge=1, le=90)
     # which campaign of the conversation (an approved draft); default: the current one
     draft_id: str | None = Field(default=None, max_length=40)
+
+
+class CampaignUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    draft_id: str | None = Field(default=None, max_length=40)
+    day: int = Field(ge=1, le=90)
+    scenario: Literal["slow", "ontrack", "fast", "flat"] | None = None
+    share_transactions: StrictBool | None = None
+    week: int | None = Field(default=None, ge=1, le=13)
+    revenue_vnd: float | None = Field(default=None, ge=0, le=10_000_000_000_000)
+    advance: StrictBool = False
+
+    @model_validator(mode="after")
+    def paired_revenue(self) -> CampaignUpdateRequest:
+        if (self.week is None) != (self.revenue_vnd is None):
+            raise ValueError("week và revenue_vnd phải đi cùng nhau")
+        return self
 
 
 class CatalogMerchant(BaseModel):
@@ -338,6 +363,25 @@ def create_app(store: Store | None = None, agent: Agent | None = None) -> FastAP
         finally:
             lock.release()
 
+    @protected.patch("/conversations/{cid}/campaign")
+    def update_campaign(cid: str, body: CampaignUpdateRequest) -> dict[str, Any]:
+        lock = agent.lock_for(cid)
+        if not lock.acquire(blocking=False):
+            raise HTTPException(status.HTTP_409_CONFLICT, "conversation is busy")
+        try:
+            state = state_or_404(cid)
+            knowledge.ensure_current(store)
+            try:
+                result = campaign.update(state, body.model_dump(exclude_none=True))
+            except campaign.CampaignError as e:
+                raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from None
+            except kit.KitError as e:
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from None
+            store.save_state(cid, state)
+            return result
+        finally:
+            lock.release()
+
     @protected.get("/campaigns")
     def list_campaigns(
         status_filter: str | None = Query(
@@ -374,7 +418,7 @@ def create_app(store: Store | None = None, agent: Agent | None = None) -> FastAP
             loaded = store.load_conversation(cid)
             if decision == DRAFT_APPROVED and loaded is not None:
                 # An approved draft starts the (simulated) campaign.
-                campaign.start(loaded[1], draft_id)
+                campaign.start(loaded[1], draft_id, payload=draft["payload"])
                 store.save_state(cid, loaded[1])
             return draft
         except DraftNotFound:
@@ -383,6 +427,24 @@ def create_app(store: Store | None = None, agent: Agent | None = None) -> FastAP
             raise HTTPException(status.HTTP_409_CONFLICT, "draft already decided") from None
         finally:
             lock.release()
+
+    @protected.post("/drafts/{draft_id}/edit", response_model=ConversationResponse, status_code=201)
+    def edit_draft(draft_id: str) -> ConversationResponse:
+        """A new conversation that starts from this draft's plan, to change it with the agent."""
+        try:
+            draft = store.get_draft(draft_id)
+        except DraftNotFound:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "draft not found") from None
+        src = store.conversation_meta(draft["conversation_id"])
+        if src is None or not src["state"].get("plan"):
+            raise HTTPException(
+                status.HTTP_409_CONFLICT, "phiên gốc của bản nháp không còn kế hoạch để chỉnh"
+            )
+        cid = store.create_conversation(agent.config.provider)
+        state = campaign.fork_state(src["state"], draft_id)
+        store.save_conversation(cid, [], state)
+        store.set_title(cid, f"Chỉnh {draft_id} · {src['title']}")
+        return ConversationResponse(id=cid, state=public_state(store, state))
 
     @protected.post("/drafts/{draft_id}/approve")
     def approve_draft(draft_id: str, body: DecisionRequest) -> dict[str, Any]:

@@ -32,6 +32,11 @@ Python FastAPI service. App factory in `app/main.py`, tests in `tests/`. Listens
 - Campaigns: every approved draft is one (`state["campaigns"][draft_id]`, `app/campaign.py`); only the
   human-only `/conversations/{id}/campaign/actions` endpoint changes them. `GET /campaigns` lists drafts and
   campaigns.
+  Each campaign snapshots the approved payload; `app/simulation.py` generates deterministic aggregate mock
+  rows for that snapshot, and the unchanged replay kit computes metrics. Actions affect days after the
+  recorded action day. The human-only `PATCH /conversations/{id}/campaign` controls the scenario, simulated
+  day, transaction sharing and weekly revenue. Scenario reset clears simulation adjustments. Existing
+  campaigns are backfilled from their own draft payload. These controls do not connect to real MoMo APIs.
 - Kit data: the kit's `mock_data/output/*.csv` live in Postgres (`kit_<name>` tables, all TEXT, migration
   0004), loaded from the kit's CSV the first time; the Cấu hình > Dữ liệu tab imports a CSV (same columns) or
   resets a table to the kit's file. The kit scripts read the tables, not the files: `app/kitdata.py` replaces

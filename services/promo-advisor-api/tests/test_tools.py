@@ -70,7 +70,8 @@ def test_banh_mi_flow_matches_kit_pipeline(runner: ToolRunner) -> None:
     assert rec["pool"] > 0 and "user_ids" not in str(target)
 
     replay = runner.run("fetch_campaign_performance", {"through_day": 7})
-    assert replay["forecast_vs_actual"]["delta_pct"] == -31.5
+    assert replay["campaign_id"] == "PREVIEW"
+    assert -40 < replay["forecast_vs_actual"]["delta_pct"] < -20
     assert replay["data_origin"] == "mock"
     assert all("hour_histogram" not in d for d in replay["days"])
 

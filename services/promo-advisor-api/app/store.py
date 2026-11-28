@@ -154,6 +154,26 @@ class Store:
             )
         return cid
 
+    def conversation_meta(self, cid: str) -> dict[str, Any] | None:
+        """Title, last use and state of one conversation."""
+        with self._conn() as c:
+            row = c.execute(
+                "SELECT id, title, created_at, updated_at, state FROM conversations WHERE id = ?",
+                (cid,),
+            ).fetchone()
+        if row is None:
+            return None
+        return {
+            "id": row["id"],
+            "title": row["title"] or "Phiên không tên",
+            "updated_at": row["updated_at"] or row["created_at"],
+            "state": _loads(row["state"]) or {},
+        }
+
+    def set_title(self, cid: str, title: str) -> None:
+        with self._conn() as c:
+            c.execute("UPDATE conversations SET title = ? WHERE id = ?", (_title(title), cid))
+
     def conversation_provider(self, cid: str) -> str | None:
         with self._conn() as c:
             row = c.execute("SELECT provider FROM conversations WHERE id = ?", (cid,)).fetchone()

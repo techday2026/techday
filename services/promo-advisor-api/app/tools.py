@@ -9,7 +9,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from app import campaign, kit
+from app import campaign, kit, simulation
 from app.store import Store
 
 Objective = Literal[
@@ -129,10 +129,20 @@ class TargetInput(_Input):
 
 class ReplayInput(_Input):
     campaign_id: str = Field(default="REPLAY_BM_01", max_length=50)
-    through_day: int = Field(default=7, ge=1, le=30)
+    through_day: int = Field(default=7, ge=1, le=90)
+    draft_id: str | None = Field(
+        default=None,
+        pattern=r"^DRAFT-[0-9A-F]{8}$",
+        description="mã chương trình (bản nháp đã duyệt) khi người dùng nói về một chương trình cụ thể;"
+        " bỏ trống = chương trình mới nhất của phiên",
+    )
 
 
-class MonitorInput(ReplayInput):
+class CampaignRef(ReplayInput):
+    pass
+
+
+class MonitorInput(CampaignRef):
     done: list[Literal[MONITOR_ACTIONS]] = Field(  # type: ignore[valid-type]
         default_factory=list,
         description="hành động người dùng đã áp dụng cho chương trình, để không đề xuất lại",
@@ -143,9 +153,11 @@ class MonitorInput(ReplayInput):
 class VoucherChange(_Input):
     discount_amount: float | None = Field(default=None, gt=0, description="mức giảm mới VND")
     min_spend: float | None = Field(default=None, ge=0, description="đơn tối thiểu mới VND")
+    discount_pct: float | None = Field(default=None, gt=0, le=1)
+    cap_amount: float | None = Field(default=None, gt=0, le=10_000_000_000)
 
 
-class EstimateInput(ReplayInput):
+class EstimateInput(CampaignRef):
     budget_mul: float | None = Field(
         default=None, gt=0, le=10, description="hệ số ngân sách, vd 1.1 khi 'tăng ngân sách 10%'"
     )
@@ -510,22 +522,58 @@ class ToolRunner:
         return out
 
     def _fetch_campaign_performance(self, a: ReplayInput) -> dict[str, Any]:
-        out = kit.fetch_campaign_performance(a.campaign_id, a.through_day)
-        self.state["replay"] = out
-        return _model_view_replay(out)
+        return _model_view_replay(self._replay_for(a))
+
+    def _selected_campaign(self, a: ReplayInput) -> dict[str, Any] | None:
+        selected = campaign.get(self.state, a.draft_id)
+        if a.draft_id and selected is None:
+            raise ToolError(f"phiên này không có chương trình {a.draft_id}")
+        if a.draft_id and a.campaign_id not in ("REPLAY_BM_01", selected["campaign_id"]):
+            raise ToolError("campaign_id và draft_id không cùng chương trình")
+        if not a.draft_id and a.campaign_id != "REPLAY_BM_01":
+            selected = next(
+                (
+                    c
+                    for c in campaign.campaigns(self.state).values()
+                    if c["campaign_id"] == a.campaign_id
+                ),
+                None,
+            )
+        return selected
 
     def _replay_for(self, a: ReplayInput) -> dict[str, Any]:
-        """The latest replay when it matches, else a fresh one (also kept as the latest)."""
-        rp = self.state.get("replay")
-        if rp and rp["campaign_id"] == a.campaign_id and rp["through_day"] == a.through_day:
-            return rp
-        rp = kit.fetch_campaign_performance(a.campaign_id, a.through_day)
+        """Rebuild from the chosen draft and its actions; cached replay may predate an adjustment."""
+        selected = self._selected_campaign(a)
+        if selected:
+            rp = campaign.performance(selected, a.through_day)
+        elif a.campaign_id == "REPLAY_BM_01" and self.state.get("plan"):
+            plan = self.state["plan"]
+            targets = (self.state.get("target") or {}).get("options", [])
+            payload = {
+                "plan_inputs": plan["plan_version_inputs"],
+                "option": plan["primary"],
+                "secondary": plan.get("secondary"),
+                "target": next(
+                    (o["targeting"].get("recommended") for o in targets if o["option_id"] == "P"),
+                    None,
+                ),
+                "secondary_target": next(
+                    (o["targeting"].get("recommended") for o in targets if o["option_id"] == "S"),
+                    None,
+                ),
+            }
+            rp = simulation.replay(
+                {"snapshot": payload, "campaign_id": "PREVIEW", "applied": []}, a.through_day
+            )
+        else:
+            rp = kit.fetch_campaign_performance(a.campaign_id, a.through_day)
         self.state["replay"] = rp
         return rp
 
     def _monitor_campaign(self, a: MonitorInput) -> dict[str, Any]:
-        done = sorted({*a.done, *campaign.applied_actions(self.state)})
-        status = (campaign.get(self.state) or {}).get("status") or a.status
+        camp = self._selected_campaign(a)
+        done = sorted({*a.done, *(e["action"] for e in (camp or {}).get("applied", []))})
+        status = (camp or {}).get("status") or a.status
         out = kit.monitor_campaign(self._replay_for(a), done, status)
         self.state["monitor"] = out
         return out
@@ -534,9 +582,28 @@ class ToolRunner:
         change = a.change()
         if not change:
             raise ToolError("chưa có thay đổi: truyền budget, budget_mul hoặc voucher")
-        margin = a.margin_pct if a.margin_pct is not None else campaign.margin_of(self.state)
-        camp = campaign.current(self.state, a.campaign_id, margin)
-        out = kit.estimate_campaign_change(camp, self._replay_for(a), change)
+        target = self._selected_campaign(a)
+        margin = a.margin_pct
+        if margin is None and not (target or {}).get("snapshot"):
+            margin = campaign.margin_of(self.state)
+        replay = self._replay_for(a)
+        camp = campaign.current(
+            self.state, replay["campaign_id"], margin, (target or {}).get("draft_id")
+        )
+        if a.voucher:
+            if (
+                camp["voucher"]["voucher_type"] == "percent_with_cap"
+                and a.voucher.discount_amount is not None
+            ):
+                raise ToolError("voucher phần trăm: dùng discount_pct hoặc cap_amount")
+            if camp["voucher"]["voucher_type"] == "fixed_amount" and (
+                a.voucher.discount_pct is not None or a.voucher.cap_amount is not None
+            ):
+                raise ToolError("voucher giảm tiền: dùng discount_amount")
+        out = kit.estimate_campaign_change(camp, replay, change)
+        out["revision"] = len((target or {}).get("applied", []))
+        # which campaign the estimate is for: "Áp dụng" applies it there only
+        out["draft_id"] = (target or {}).get("draft_id")
         self.state["estimate"] = out
         return out
 
@@ -560,7 +627,11 @@ class ToolRunner:
             if option is None:
                 raise ToolError(f"không có phương án {a.option_id} trong plan")
             secondary = None
-        target_opt = target["options"][0]
+        target_opt = next(
+            (o for o in target["options"] if o["option_id"] == option["option_id"]), None
+        )
+        if target_opt is None:
+            raise ToolError("chưa tính tệp cho phương án này: chạy lại suggest_target")
         if a.target_set not in (target_opt.get("targeting") or {}):
             raise ToolError(
                 f"chưa có tệp {a.target_set}: gọi suggest_target"
@@ -593,6 +664,16 @@ class ToolRunner:
             "secondary": secondary,
             "target_set": a.target_set,
             "target": target_opt["targeting"][a.target_set],
+            "secondary_target": next(
+                (
+                    o["targeting"].get(a.target_set)
+                    for o in target["options"]
+                    if o["option_id"] == "S"
+                ),
+                None,
+            )
+            if secondary
+            else None,
             "assumptions": assumptions,
             "warnings": warnings,
             "source": plan.get("source"),

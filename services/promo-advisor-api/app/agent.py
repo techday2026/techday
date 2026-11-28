@@ -46,6 +46,9 @@ APP_INSTRUCTIONS = """
 - Khi industry_resolution.status = "suggested": dừng lại hỏi xác nhận ngành, chưa gọi design_plan.
 - Duyệt / từ chối bản nháp chỉ do người bấm nút trên UI. Nếu người dùng nhờ bạn duyệt, nói rõ là bạn không
   duyệt được.
+- Phiên có "source_draft" là phiên chỉnh kế hoạch của một chương trình đã có (mã DRAFT-…): plan và tệp khách
+  đã được chép sẵn, nên khi người dùng muốn đổi gì thì gọi lại design_plan / suggest_target với thay đổi đó. Gửi
+  duyệt lại sẽ tạo bản nháp mới (mã mới); chương trình gốc giữ nguyên.
 - Không nhắc "dữ liệu mô phỏng" / "mock" trong câu trả lời: UI không hiện nhãn này.
 - Tin nhắn có tiền tố "[UI]" là thao tác người dùng bấm trên giao diện (chọn tệp, áp dụng đề xuất, ...).
 - Sau khi người duyệt bản nháp, app chạy chương trình mô phỏng REPLAY_BM_01 (màn hình Chương trình). Trạng
@@ -74,6 +77,8 @@ def public_state(store: Store, state: dict[str, Any]) -> dict[str, Any]:
         "estimate": state.get("estimate"),
         "campaign": campaign.public(campaign.get(state)),
         "draft": draft,
+        # the program this conversation edits (a draft or campaign made elsewhere), if any
+        "source_draft": state.get("source_draft"),
     }
 
 

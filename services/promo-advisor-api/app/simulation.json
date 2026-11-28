@@ -1,0 +1,13 @@
+{
+  "scenarios": {
+    "slow": {"label": "Chậm hơn kế hoạch", "pace": 0.69, "decay": 0.05},
+    "ontrack": {"label": "Đúng kế hoạch", "pace": 1.0, "decay": 0.18, "relations": {"active": 1, "lapsed": 0.8, "dormant": 0.4, "never_vertical": 0.6, "never_other": 0.45}},
+    "fast": {"label": "Tiêu ngân sách nhanh", "pace": 1.5, "decay": 0.04, "relations": {"active": 1, "lapsed": 0.85, "dormant": 0.4, "never_vertical": 0.7, "never_other": 0.5}},
+    "flat": {"label": "Gần như không ai dùng", "pace": 0.08, "decay": 0.18}
+  },
+  "segment_shares": {"active": 0.3, "lapsed": 0.2, "dormant": 0.1, "never_vertical": 0.3, "never_other": 0.2},
+  "relations": {"active": 1, "lapsed": 0.63, "dormant": 0.3, "never_vertical": 0.25, "never_other": 0.067},
+  "hour_weights": [0.2, 0.1, 0.1, 0.1, 0.2, 0.5, 1.5, 3, 3.5, 3, 4, 9, 9, 5, 3, 3, 4, 8, 8, 5, 3, 2, 1, 0.5],
+  "delivery_share": 0.93,
+  "actions": {"narrow": 1.3, "cap_daily": 0.65, "notify": 1.1, "broaden": 1.5}
+}

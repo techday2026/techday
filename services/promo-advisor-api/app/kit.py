@@ -15,6 +15,7 @@ import sys
 import tempfile
 from functools import lru_cache
 from pathlib import Path
+from types import FunctionType
 from typing import Any
 
 SERVICE_DIR = Path(__file__).resolve().parents[1]
@@ -150,6 +151,20 @@ def suggest_target(
 
 def fetch_campaign_performance(campaign_id: str, through_day: int) -> dict[str, Any]:
     return _guard(_replay.run, campaign_id, through_day, _replay.DEFAULT_DIR)
+
+
+def replay_rows(camp: dict[str, Any], rows: list[dict[str, Any]], day: int) -> dict[str, Any]:
+    """Run the unchanged kit on this campaign's rows, with a request-local reader.
+
+    Copy the function globals instead of patching the shared module: simultaneous campaigns
+    must never see each other's simulated data or replace the PostgreSQL reader.
+    """
+
+    def read(path: Path) -> list[dict[str, Any]]:
+        return [camp] if path.name == "replay_campaigns.csv" else rows
+
+    run = FunctionType(_replay.run.__code__, {**_replay.run.__globals__, "read_csv": read})
+    return _guard(run, camp["campaign_id"], day, _replay.DEFAULT_DIR)
 
 
 def monitor_campaign(

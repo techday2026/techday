@@ -1,18 +1,12 @@
-"""Running campaign (kit v3.2): monitor, adjust and end a campaign after its draft is approved.
+"""Per-draft simulated campaigns. Human HTTP actions alone change their persistent state.
 
-The app has no real voucher API: an approved draft starts the kit's simulated campaign (replay mock
-REPLAY_BM_01), and "applying" a change records it in the conversation state. Every approved draft is
-its own campaign (`state["campaigns"][draft_id]`); the latest approved one is the conversation's current
-campaign (`state["campaign_current"]`), the one the agent's monitor / estimate tools work on.
-Only the human-only HTTP endpoints in app/main.py change that state; agent tools only read it.
-
-Changes that the kit can estimate (budget, discount, min spend) are re-estimated with
-scripts/estimate_change.py on top of earlier changes, so "Đã chỉnh" shows the new projection.
+New campaigns snapshot their approved payload; legacy campaigns are backfilled from their draft.
+Simulation applies changes only after the action day; kit scripts calculate replay and estimates.
 """
 
 from typing import Any
 
-from app import kit
+from app import kit, simulation
 from app.store import now_iso
 
 SIMULATED_CAMPAIGN = "REPLAY_BM_01"
@@ -41,7 +35,11 @@ def get(state: dict[str, Any], draft_id: str | None = None) -> dict[str, Any] | 
 
 
 def start(
-    state: dict[str, Any], draft_id: str, started_at: str | None = None, make_current: bool = True
+    state: dict[str, Any],
+    draft_id: str,
+    started_at: str | None = None,
+    make_current: bool = True,
+    payload: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     camp = {
         "campaign_id": SIMULATED_CAMPAIGN,
@@ -50,7 +48,14 @@ def start(
         "started_at": started_at or now_iso(),
         "applied": [],
         "overrides": {},
+        "scenario": "slow",
+        "revenue": {},
     }
+    snap = simulation.snapshot(payload or {})
+    if snap:
+        camp.update(
+            snapshot=snap, campaign_id=f"CAMP-{draft_id}", share=bool(snap.get("merchant_id"))
+        )
     campaigns(state)[draft_id] = camp
     if make_current:
         state["campaign_current"] = draft_id
@@ -70,15 +75,66 @@ def backfill(store: Any) -> int:
         state = loaded[1]
         allc = campaigns(state)
         missing = [d for d in drafts if d["draft_id"] not in allc]
-        if not missing and "campaign" not in loaded[1]:
+        migrated = False
+        for d in drafts:
+            existing = allc.get(d["draft_id"])
+            snap = simulation.snapshot(d.get("payload") or {})
+            if existing and not existing.get("snapshot") and snap:
+                existing.update(
+                    snapshot=snap,
+                    campaign_id=f"CAMP-{d['draft_id']}",
+                    scenario="slow",
+                    revenue={},
+                    share=bool(snap.get("merchant_id")),
+                )
+                state["estimate"] = None
+                for entry in existing.get("applied", []):
+                    before, after = entry.get("before"), entry.get("after")
+                    if before and after and not entry.get("factors"):
+                        entry["factors"] = {
+                            "redeem_rate": after["daily"] / before["daily"]
+                            if before["daily"]
+                            else 1,
+                            "cost_per_redeem": after["cost_per_redeem_vnd"]
+                            / before["cost_per_redeem_vnd"]
+                            if before["cost_per_redeem_vnd"]
+                            else 1,
+                        }
+                migrated = True
+        if not missing and not migrated and "campaign" not in loaded[1]:
             continue
         latest = max(drafts, key=lambda d: d["decided_at"] or "")
         for d in missing:
-            start(state, d["draft_id"], d["decided_at"], make_current=False)
+            start(
+                state, d["draft_id"], d["decided_at"], make_current=False, payload=d.get("payload")
+            )
             added += 1
         state.setdefault("campaign_current", latest["draft_id"])
         store.save_state(cid, state)
     return added
+
+
+# What a new "edit this plan" conversation takes from the one that made the draft: the plan and the
+# audience the tools work from. Not the draft or campaign themselves: those stay in their conversation
+# (the new one points at them through `source_draft`), and a new draft gets its own code.
+FORK_KEYS = (
+    "industry_resolution",
+    "benchmark",
+    "plan",
+    "plan_version",
+    "target",
+    "target_location_input",
+    "target_signature",
+    "reach_by_option",
+    "target_stale",
+)
+
+
+def fork_state(src: dict[str, Any], draft_id: str) -> dict[str, Any]:
+    state = {k: src[k] for k in FORK_KEYS if k in src}
+    state["plan_changes"] = []
+    state["source_draft"] = draft_id
+    return state
 
 
 def applied_actions(state: dict[str, Any], draft_id: str | None = None) -> list[str]:
@@ -89,8 +145,16 @@ def current(
     state: dict[str, Any], campaign_id: str, margin_pct: float | None, draft_id: str | None = None
 ) -> dict[str, Any]:
     """estimate_change's campaign input, with the changes already applied to this campaign."""
-    camp = kit.running_campaign(campaign_id, margin_pct)
     running = get(state, draft_id) or {}
+    if running.get("campaign_id") != campaign_id:
+        running = {}
+    camp = (
+        simulation.parameters(running)
+        if running.get("snapshot")
+        else kit.running_campaign(campaign_id, margin_pct)
+    )
+    if margin_pct is not None:
+        camp["margin_pct"] = margin_pct
     if running.get("campaign_id") == campaign_id:
         over = running.get("overrides") or {}
         if over.get("budget"):
@@ -104,8 +168,16 @@ def margin_of(state: dict[str, Any]) -> float | None:
     return ((plan.get("profile") or {}).get("business") or {}).get("margin_pct", {}).get("value")
 
 
-def _duration(campaign_id: str) -> int:
-    return int(kit.replay_campaigns()[campaign_id]["duration_days"])
+def _duration(camp: dict[str, Any]) -> int:
+    if camp.get("snapshot"):
+        return int(camp["snapshot"]["plan_inputs"]["days"])
+    return int(kit.replay_campaigns()[camp["campaign_id"]]["duration_days"])
+
+
+def performance(camp: dict[str, Any], day: int) -> dict[str, Any]:
+    if camp.get("snapshot"):
+        return simulation.replay(camp, day)
+    return kit.fetch_campaign_performance(camp["campaign_id"], day)
 
 
 def view(state: dict[str, Any], day: int | None, draft_id: str | None = None) -> dict[str, Any]:
@@ -113,13 +185,12 @@ def view(state: dict[str, Any], day: int | None, draft_id: str | None = None) ->
     camp = get(state, draft_id)
     if not camp:
         raise CampaignError("chưa có chương trình: duyệt bản nháp trước")
-    dur = _duration(camp["campaign_id"])
-    day = min(max(1, day or DEFAULT_DAY), dur)
+    dur = _duration(camp)
+    day = min(max(1, day or camp.get("day", DEFAULT_DAY)), dur)
     if camp["status"] == "ended":
         day = dur
-    replay = kit.fetch_campaign_performance(camp["campaign_id"], day)
+    replay = performance(camp, day)
     monitor = kit.monitor_campaign(replay, applied_actions(state, camp["draft_id"]), camp["status"])
-    days = [{k: v for k, v in d.items() if k != "hour_histogram"} for d in replay["days"]]
     projection = next(
         (a["after"] for a in reversed(camp["applied"]) if a.get("after")),
         None,
@@ -130,10 +201,29 @@ def view(state: dict[str, Any], day: int | None, draft_id: str | None = None) ->
         "is_current": camp["draft_id"] == state.get("campaign_current"),
         "day": day,
         "duration_days": dur,
-        "replay": {**replay, "days": days},
+        "replay": replay,
         "monitor": monitor,
         "projection": projection,
-        "data_levels": data_levels(state),
+        "overview": {
+            "option": {
+                **camp["snapshot"]["option"],
+                **(camp.get("overrides", {}).get("voucher") or {}),
+            }
+            if camp.get("snapshot")
+            else None,
+            "objective": (camp.get("snapshot") or {}).get("plan_inputs", {}).get("objective"),
+        },
+        "data_levels": data_levels(state, camp),
+        "settings": {
+            "scenario": camp.get("scenario", "slow"),
+            "scenarios": [
+                {"code": k, "label": v["label"]} for k, v in simulation.SCENARIOS.items()
+            ],
+            "share_transactions": bool(camp.get("share"))
+            or bool((camp.get("snapshot") or {}).get("merchant_id")),
+            "internal_merchant": bool((camp.get("snapshot") or {}).get("merchant_id")),
+            "weekly_revenue": camp.get("revenue", {}),
+        },
     }
 
 
@@ -182,10 +272,18 @@ def summary(draft: dict[str, Any], conversation: dict[str, Any] | None) -> dict[
     }
 
 
-def data_levels(state: dict[str, Any]) -> list[dict[str, Any]]:
+def data_levels(state: dict[str, Any], camp: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     """The 3 data layers of monitor.yaml and whether this merchant has each (no layer is required)."""
-    internal = ((state.get("plan") or {}).get("profile") or {}).get("mode") == "internal"
-    have = {"campaign": True, "momo_txn": internal, "total_revenue": False}
+    internal = (
+        bool(camp["snapshot"].get("merchant_id"))
+        if camp and camp.get("snapshot")
+        else ((state.get("plan") or {}).get("profile") or {}).get("mode") == "internal"
+    )
+    have = {
+        "campaign": True,
+        "momo_txn": internal or bool((camp or {}).get("share")),
+        "total_revenue": bool((camp or {}).get("revenue")),
+    }
     return [{**lvl, "on": have.get(lvl["key"], False)} for lvl in kit.ui_config()["data_levels"]]
 
 
@@ -196,6 +294,13 @@ def _change_for(action: str, camp: dict[str, Any]) -> dict[str, Any] | None:
     if action == "budget_up":
         return {"budget": round(camp["budget"] * 1.3)}
     if action == "boost":
+        if v["voucher_type"] == "percent_with_cap":
+            return {
+                "voucher": {
+                    "discount_pct": min(0.7, v["discount_pct"] * 1.2),
+                    "cap_amount": round(v["cap_amount"] * 1.2 / 100) * 100,
+                }
+            }
         return {"voucher": {"discount_amount": round(v["discount_amount"] * 1.2 / 100) * 100}}
     if action == "minspend":
         return {"voucher": {"min_spend": round(v["min_spend"] * 0.85 / 1000) * 1000}}
@@ -209,12 +314,18 @@ def _apply_change(
     over["budget"] = budget
     over["voucher"] = {
         k: estimate["voucher_after"][k]
-        for k in ("discount_amount", "min_spend")
+        for k in ("discount_amount", "discount_pct", "cap_amount", "min_spend")
         if estimate["voucher_after"].get(k) is not None
     }
     entry.update(
         before=estimate["before"], after=estimate["after"], warnings=estimate.get("warnings", [])
     )
+    entry["factors"] = dict(estimate.get("factors") or {})
+    if camp.get("snapshot"):
+        aov = camp["snapshot"]["plan_inputs"]["aov_vnd"]
+        before = max(aov, estimate["voucher_before"].get("min_spend") or 0)
+        after = max(aov, estimate["voucher_after"].get("min_spend") or 0)
+        entry["factors"]["basket"] = after / before if before else 1
 
 
 def act(
@@ -227,7 +338,9 @@ def act(
     if camp["status"] == "ended":
         raise CampaignError("chương trình đã kết thúc")
     actions = kit.ui_config()["actions"]
-    day = min(max(1, day), _duration(camp["campaign_id"]))
+    day = min(max(1, day), _duration(camp))
+    if camp["applied"] and day < max(e["day"] for e in camp["applied"]):
+        raise CampaignError("không thể chỉnh trước ngày của thay đổi đã áp dụng")
     entry: dict[str, Any] = {"day": day, "action": action}
 
     if action == "end":
@@ -245,12 +358,17 @@ def act(
         entry["label"] = actions["resume"]["label"]
     elif action == "apply_estimate":
         est = state.get("estimate")
-        if camp["draft_id"] != state.get("campaign_current"):
-            raise CampaignError(
-                "ước tính của trợ lý chỉ áp dụng cho chương trình mới nhất của phiên"
-            )
-        if not est or est.get("campaign_id") != camp["campaign_id"]:
+        if not est:
             raise CampaignError("chưa có ước tính để áp dụng: nhờ trợ lý ước tính trước")
+        # an estimate is for one campaign (older estimates without draft_id: the current one)
+        if est.get("draft_id", state.get("campaign_current")) != camp["draft_id"]:
+            raise CampaignError(f"ước tính đang mở là của chương trình {est.get('draft_id')}")
+        if (
+            est.get("campaign_id") != camp["campaign_id"]
+            or est.get("through_day") != day
+            or est.get("revision", len(camp["applied"])) != len(camp["applied"])
+        ):
+            raise CampaignError("ước tính đã cũ: nhờ trợ lý ước tính lại tại ngày đang xem")
         entry["label"] = "Áp dụng chỉnh theo ước tính"
         _apply_change(camp, entry, est, est["after"]["budget_vnd"])
         state["estimate"] = None
@@ -258,14 +376,56 @@ def act(
         if camp["status"] != "running":
             raise CampaignError("chương trình đang tạm dừng: chạy tiếp trước khi chỉnh")
         entry["label"] = actions[action]["label"]
-        base = current(state, camp["campaign_id"], margin_of(state), camp["draft_id"])
+        base = current(
+            state,
+            camp["campaign_id"],
+            None if camp.get("snapshot") else margin_of(state),
+            camp["draft_id"],
+        )
         change = _change_for(action, base)
         if change:
-            replay = kit.fetch_campaign_performance(camp["campaign_id"], day)
+            replay = performance(camp, day)
             est = kit.estimate_campaign_change(base, replay, change)
             _apply_change(camp, entry, est, change.get("budget", base["budget"]))
     else:
         raise CampaignError(f"hành động không hợp lệ: {action}")
 
     camp["applied"].append(entry)
+    state["estimate"] = None
     return entry
+
+
+def update(state: dict[str, Any], data: dict[str, Any]) -> dict[str, Any]:
+    """Explicit human controls: scenario reset, simulated day, consent and declared revenue."""
+    camp = get(state, data.get("draft_id"))
+    if not camp:
+        raise CampaignError("chưa có chương trình")
+    dur = _duration(camp)
+    day = min(data["day"], dur)
+    if data.get("scenario") is not None:
+        if not camp.get("snapshot"):
+            raise CampaignError("chương trình cũ chưa có kế hoạch mô phỏng")
+        if camp["status"] == "ended":
+            raise CampaignError("chương trình đã kết thúc")
+        camp.update(scenario=data["scenario"], applied=[], overrides={}, status="running", day=1)
+        state["estimate"] = None
+        day = 1
+    if data.get("share_transactions") is not None:
+        camp["share"] = data["share_transactions"]
+    if data.get("week") is not None:
+        if data["week"] > (dur + 6) // 7:
+            raise CampaignError("tuần nằm ngoài thời gian chương trình")
+        camp.setdefault("revenue", {})[str(data["week"])] = data["revenue_vnd"]
+    if data.get("advance") and camp["status"] != "ended":
+        last_day = max(camp.get("day", 1), max((e["day"] for e in camp["applied"]), default=1))
+        # Evaluate each newly simulated day so skipping ahead cannot skip an automatic pause.
+        for d in range(last_day + 1, day + 1):
+            rp = performance(camp, d)
+            mon = kit.monitor_campaign(rp, applied_actions(state, camp["draft_id"]), camp["status"])
+            if "pause" in mon.get("auto_actions", []) and camp["status"] == "running":
+                entry = act(state, "pause", d, camp["draft_id"])
+                entry["automatic"] = True
+        camp["day"] = max(last_day, day)
+        if day == dur and camp["status"] == "running":
+            act(state, "end", day, camp["draft_id"])
+    return view(state, day, camp["draft_id"])
