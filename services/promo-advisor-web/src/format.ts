@@ -61,7 +61,7 @@ export const SEGMENT_LABEL: Record<string, string> = {
   never_other: 'Chưa mua tại quán · ngành khác',
 }
 
-export const SET_LABEL: Record<TargetSetName, string> = { narrow: 'Hẹp', recommended: 'Đề xuất', broad: 'Rộng' }
+export const SET_LABEL: Record<TargetSetName, string> = { narrow: 'Hẹp', recommended: 'Đề xuất', broad: 'Rộng', custom: 'Tự chọn' }
 
 export const SCALE_LABEL: Record<string, string> = {
   micro: 'Siêu nhỏ (1 cửa hàng)',
@@ -99,6 +99,8 @@ export const TOOL_LABEL: Record<string, string> = {
   design_plan: 'Thiết kế voucher',
   suggest_target: 'Tính tệp khách',
   fetch_campaign_performance: 'Replay campaign',
+  monitor_campaign: 'Theo dõi chương trình',
+  estimate_campaign_change: 'Ước tính chỉnh',
   create_campaign_draft: 'Tạo bản nháp',
 }
 

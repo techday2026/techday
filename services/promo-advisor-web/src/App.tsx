@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { autoLogin, checkSession, logout, markLoggedOut } from './auth'
+import ConfigPage from './ConfigScreen'
 import Landing from './Landing'
 import './landing.css'
 import Login from './Login'
-import { ROUTES, navigate, usePath } from './router'
+import { ROUTES, isCampaignPath, navigate, usePath } from './router'
 import Workspace from './Workspace'
 
 type AuthState = 'checking' | 'anonymous' | 'authenticated' | 'error'
@@ -21,6 +22,7 @@ function Status({ children, error = false }: { children: string; error?: boolean
 function App() {
   const [auth, setAuth] = useState<AuthState>('checking')
   const path = usePath()
+  const returnPath = useRef<string>(ROUTES.chat)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -39,12 +41,15 @@ function App() {
     return () => controller.abort()
   }, [])
 
-  // Route guards: /chat needs a session, /login is skipped with one, unknown paths go home.
+  // Route guards: /chat and /config need a session, /login is skipped with one, unknown paths go home.
   useEffect(() => {
     const known = Object.values(ROUTES) as string[]
-    if (!known.includes(path)) navigate(ROUTES.home, { replace: true })
-    else if (path === ROUTES.chat && auth === 'anonymous') navigate(ROUTES.login, { replace: true })
-    else if (path === ROUTES.login && auth === 'authenticated') navigate(ROUTES.chat, { replace: true })
+    if (!known.includes(path) && !isCampaignPath(path)) navigate(ROUTES.home, { replace: true })
+    else if ((path === ROUTES.chat || path === ROUTES.config || isCampaignPath(path)) && auth === 'anonymous') {
+      returnPath.current = path
+      navigate(ROUTES.login, { replace: true })
+    }
+    else if (path === ROUTES.login && auth === 'authenticated') navigate(returnPath.current, { replace: true })
   }, [path, auth])
 
   async function handleLogout() {
@@ -62,15 +67,18 @@ function App() {
   if (auth === 'checking') return <Status>Đang kiểm tra đăng nhập…</Status>
   if (auth === 'error') return <Status error>Không kết nối được máy chủ. Tải lại trang để thử lại.</Status>
 
-  if (path === ROUTES.chat && auth === 'authenticated') {
+  if ((path === ROUTES.chat || isCampaignPath(path)) && auth === 'authenticated') {
     return <Workspace onLogout={handleLogout} onSessionExpired={() => setAuth('anonymous')} />
+  }
+  if (path === ROUTES.config && auth === 'authenticated') {
+    return <ConfigPage onLogout={handleLogout} onSessionExpired={() => setAuth('anonymous')} />
   }
   if (path === ROUTES.login && auth === 'anonymous') {
     return (
       <Login
         onSuccess={() => {
           setAuth('authenticated')
-          navigate(ROUTES.chat)
+          navigate(returnPath.current)
         }}
       />
     )

@@ -8,7 +8,16 @@ import pytest
 from app.kit import KIT_DIR
 
 
-@pytest.mark.parametrize("script", ["run_plan_tests.py", "run_s4_tests.py", "run_replay_tests.py"])
+@pytest.mark.parametrize(
+    "script",
+    [
+        "run_plan_tests.py",
+        "run_s4_tests.py",
+        "run_replay_tests.py",
+        "run_custom_target_tests.py",
+        "run_monitor_tests.py",
+    ],
+)
 def test_kit_scripts_pass(script: str) -> None:
     proc = subprocess.run(
         [sys.executable, f"tests/{script}"],

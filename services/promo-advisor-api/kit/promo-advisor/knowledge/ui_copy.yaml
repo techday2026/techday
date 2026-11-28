@@ -1,0 +1,250 @@
+# =====================================================================
+# Lời hiển thị cho chủ quán (v3.1, 2026-11-28)
+# Frontend và agent dùng chung file này. Chế độ "Chủ quán" KHÔNG hiện từ chuyên môn;
+# chế độ "Nội bộ" được hiện số kỹ thuật (code cảnh báo, RR, score...).
+# =====================================================================
+version: 0.1
+
+modes:
+  merchant: "Chủ quán"     # mặc định
+  internal: "Nội bộ"
+
+# ---------------------------------------------------------------------
+# Bảng đổi từ ngữ (agent và UI)
+# {n} = round(1 / expected_rr)
+# ---------------------------------------------------------------------
+glossary:
+  expected_rr:        "cứ ~{n} voucher phát ra thì 1 cái được dùng"
+  vc_stock:           "số voucher phát ra"
+  min_spend:          "đơn tối thiểu"
+  aov:                "đơn trung bình của quán"
+  margin_pct:         "tiền lời mỗi đơn"
+  benchmark:          "các quán tương tự"
+  peer_group:         "các quán tương tự"
+  gmv_per_cost:       "mỗi 1.000đ giảm giá đi kèm đơn hàng trị giá ~{x}đ"
+  input_completeness: "bạn đã cung cấp {have}/{total} thông tin"
+  pool:               "nhắm tới khoảng {n} người"    # người CÓ THỂ thấy/nhận ưu đãi, KHÔNG phải số voucher
+  capacity:           "nhóm này dùng được tối đa ~{n} lượt"
+  expected_redeems:   "dự kiến ~{n} lượt dùng"
+  expected_cost:      "dự kiến tốn ~{n}"
+  budget_share:       "{pct}% ngân sách"
+
+confidence:            # nhãn độ chắc chắn (tách khỏi độ đầy đủ thông tin)
+  high: "Chắc"
+  medium: "Khá"
+  low: "Tham khảo"
+
+voucher_type:
+  fixed_amount: "Giảm {amount} cho đơn từ {min_spend}"
+  percent_with_cap: "Giảm {pct}% tối đa {cap} cho đơn từ {min_spend}"
+  product_scope_suffix: "cho sản phẩm"
+
+objective_why:         # câu "Cách này ..." trong phần Vì sao
+  increase_aov: "giúp khách mua nhiều hơn mỗi lần"
+  acquisition_new_user: "kéo người mới thử quán"
+  winback: "mời khách cũ quay lại"
+  retention_frequency: "giúp khách quen ghé thường hơn"
+  offpeak_traffic: "kéo khách vào giờ vắng"
+  push_new_product: "để khách thử sản phẩm mới"
+
+# ---------------------------------------------------------------------
+# 3 bước của panel kế hoạch
+# ---------------------------------------------------------------------
+steps:
+  - key: offer
+    title: "Chương trình ưu đãi"
+    next_button: "Tiếp: chọn đối tượng khách hàng →"
+  - key: audience
+    title: "Đối tượng khách hàng"
+    next_button: "Tiếp: xem lại & gửi duyệt →"
+  - key: review
+    title: "Xem lại & gửi duyệt"
+    primary_button: "Gửi duyệt"
+    secondary_button: "Chạy thử 7 ngày xem sao"
+
+summary_card:          # thẻ tóm tắt luôn nằm trên cùng
+  title: "{voucher_text}, chạy {days} ngày"
+  numbers: ["Ngân sách", "Voucher phát ra", "Dự kiến lượt dùng", "Nhắm tới"]
+  footnote: "Ước tính dựa trên {n} chương trình của các quán {industry} tương tự · Độ chắc chắn: {confidence} · Bạn đã cung cấp {have}/{total} thông tin"
+  pool_tooltip: "Những người có thể thấy và nhận ưu đãi của quán trên MoMo. Số voucher phát ra do ngân sách quyết định; phát hết thì dừng."
+
+ask_info:              # hỏi thêm, mỗi lần một câu
+  aov: "Một đơn ở quán thường khoảng bao nhiêu tiền?"
+  margin_pct: "Bán 100.000đ thì quán lời khoảng bao nhiêu %?"
+  district: "Quán ở quận nào?"
+  budget: "Bạn muốn chi tối đa bao nhiêu cho khuyến mãi lần này?"
+  products: "Sản phẩm mới tên gì, giá bao nhiêu?"
+
+quick_adjust:          # nút chỉnh nhanh ở bước 1 -> preference của design_plan
+  roi: "Tiết kiệm hơn"
+  growth: "Nhiều khách hơn"
+  balanced: "Cân bằng"
+
+# ---------------------------------------------------------------------
+# Đối tượng khách hàng: 6 tiêu chí (gợi ý của agent và bộ tự chọn dùng chung)
+# ---------------------------------------------------------------------
+audience_dimensions:
+  - key: location
+    label: "Vị trí"
+    controls: ["tỉnh/thành", "chọn nhiều quận", "chỉ người đang ở gần quán (theo vị trí điện thoại)"]
+    maps_to: "suggest_target.location ('Tỉnh|Quận A;Quận B') + custom_near_only"
+  - key: demographic
+    label: "Độ tuổi, giới tính"
+    maps_to: "suggest_target.ages / gender"
+  - key: relation
+    label: "Quan hệ với quán"
+    options:
+      active: "Khách đang mua (≤30 ngày)"
+      lapsed: "Khách lâu chưa quay lại (31–180 ngày)"
+      dormant: "Khách lâu lắm không mua (>180 ngày)"
+      never: "Người chưa từng mua ở quán"
+    no_data_note: "Quán chưa có dữ liệu khách cũ trên MoMo, nên chỉ chọn được người chưa từng mua."
+    maps_to: "suggest_target.custom_relations"
+  - key: habit
+    label: "Thói quen chi tiêu"
+    options:
+      all: "Không giới hạn"
+      same: "Chỉ người hay mua {industry_noun}"
+    note: "Áp dụng cho người chưa từng mua"
+    maps_to: "suggest_target.custom_habit"
+  - key: exclude
+    label: "Loại trừ"
+    options:
+      exclude_active: "Không gửi cho khách đang mua (tránh giảm giá cho người vốn đã mua)"
+    maps_to: "bỏ 'active' khỏi custom_relations"
+  - key: spending
+    label: "Mức chi tiêu"
+    status: "Chưa có dữ liệu (để disabled)"
+
+industry_noun:         # dùng cho "hay mua ..."
+  fnb_restaurant: "đồ ăn uống"
+  fnb_cafe_tea: "cafe, trà sữa"
+  retail_convenience: "tạp hoá, siêu thị"
+  fashion: "thời trang"
+  beauty_spa: "làm đẹp"
+  overall: "cùng ngành"
+
+target_sets:
+  recommended: {title: "Gợi ý của trợ lý", button: "Dùng gợi ý này"}
+  narrow: {title: "Ít người, chắc khách hơn", desc: "Chỉ người đang ở gần quán và hay mua {industry_noun}"}
+  broad: {title: "Nhiều người, phủ rộng", desc: "Mọi người phù hợp trong khu vực; chi phí cho mỗi khách mua thường cao hơn"}
+  custom: {title: "Tự chọn", button: "Dùng đối tượng này"}
+
+audience_meter:        # ratio = capacity / demand (demand = stock × expected_rr của ưu đãi chính)
+  too_small: {when: "ratio < 1", label: "Quá ít người so với số voucher"}
+  ok:        {when: "1 <= ratio <= 4", label: "Vừa đủ"}
+  too_broad: {when: "ratio > 4", label: "Hơi rộng: nhiều người ít liên quan"}
+
+# ---------------------------------------------------------------------
+# Cảnh báo cho chủ quán: tối đa 3, theo thứ tự order. Code không có ở đây -> chỉ hiện ở chế độ Nội bộ.
+# action = nút sửa ngay trên UI
+# ---------------------------------------------------------------------
+warnings_plain:
+  order: [AOV_DEFAULT, MARGIN_ASSUMED, INDUSTRY_OVERALL, LOCATION_FALLBACK_CITY, CAPACITY_LT_DEMAND, CUSTOM_CAPACITY_LT_DEMAND,
+          POOL_LT_STOCK, POOL_TOO_NARROW, CUSTOM_POOL_TOO_NARROW, CUSTOM_OUTSIDE_PLAYBOOK, MIN_SPEND_HIGH, LIABILITY_HIGH,
+          NO_CUSTOMER_DATA, BENCHMARK_THIN, BENCHMARK_FALLBACK, DURATION_OFF_PLAYBOOK]
+  AOV_DEFAULT: {text: "Đang đoán đơn trung bình theo các quán tương tự", action: "Nhập đơn trung bình"}
+  MARGIN_ASSUMED: {text: "Đang đoán tiền lời mỗi đơn", action: "Nhập tiền lời"}   # cũng hiện khi margin_pct.source = industry_default
+  INDUSTRY_OVERALL: {text: "Đang so với quán của mọi ngành, số dự kiến kém sát", action: "Chọn ngành"}
+  LOCATION_FALLBACK_CITY: {text: "Chưa biết quận của quán, đang tính cả tỉnh (số người sẽ cao hơn thực tế)", action: "Chọn quận"}
+  CAPACITY_LT_DEMAND: {text: "Đối tượng đang ít người so với số voucher, có thể không dùng hết ngân sách", action: "Mở rộng đối tượng"}
+  CUSTOM_CAPACITY_LT_DEMAND: {text: "Đối tượng bạn chọn ít người so với số voucher, có thể không dùng hết ngân sách", action: "Mở rộng đối tượng"}
+  POOL_LT_STOCK: {text: "Số người nhắm tới ít hơn số voucher phát ra", action: "Mở rộng đối tượng"}
+  POOL_TOO_NARROW: {text: "Nhóm khách quá nhỏ, kết quả dễ dao động", action: "Mở rộng đối tượng"}
+  CUSTOM_POOL_TOO_NARROW: {text: "Nhóm khách bạn chọn quá nhỏ, kết quả dễ dao động", action: "Nới bộ lọc"}
+  CUSTOM_OUTSIDE_PLAYBOOK: {text: "Đối tượng có nhóm khách thường không gửi cho mục tiêu này", action: "Xem lại đối tượng"}
+  MIN_SPEND_HIGH: {text: "Đơn tối thiểu cao so với đơn thường, ít khách đạt được", action: "Hạ đơn tối thiểu"}   # -> design_plan min_spend_factor 0.85
+  LIABILITY_HIGH: {text: "Nếu khách dùng nhiều hơn dự kiến, chi phí có thể vượt ngân sách. Nên đặt giới hạn số voucher mỗi ngày khi tạo chương trình"}
+  NO_CUSTOMER_DATA: {text: "Quán chưa có dữ liệu khách cũ trên MoMo nên chỉ nhắm được người chưa từng mua"}
+  BENCHMARK_THIN: {text: "Ít quán tương tự để so sánh, số dự kiến chỉ để tham khảo"}
+  BENCHMARK_FALLBACK: {text: "Không đủ quán giống hệt bạn, đang so với nhóm quán rộng hơn"}
+  DURATION_OFF_PLAYBOOK: {text: "Thời gian chạy khác với mức thường dùng cho mục tiêu này"}
+  internal_only: [MOCK_SOURCE, CONSENT_UNVERIFIED, REACH_NOT_EVALUATED, CANDIDATES_DROPPED, DISTRICT_MAPPED,
+                  DISTRICT_NOT_FOUND, DEMOGRAPHIC_ASSUMED_INDEPENDENT, NO_ELIGIBLE_SEGMENT]
+  footnote_always: "Dữ liệu mô phỏng"    # MOCK_SOURCE / REPLAY_MOCK: banner nhỏ cố định, không chiếm chỗ 3 lưu ý
+
+# ---------------------------------------------------------------------
+# Replay (chạy thử): lời chẩn đoán
+# ---------------------------------------------------------------------
+replay_plain:
+  banner: "Đây là chạy thử mô phỏng, không phải số thật."
+  headline: "Sau {day} ngày: {actual} lượt dùng, kế hoạch là {forecast} ({direction} {pct}%). Đã tiêu {budget_pct}% ngân sách."
+  segment_low: "Nhóm {segment} dùng rất ít: cứ 100 voucher gửi chỉ ~{n} cái được dùng."
+  min_spend_ok: "Đơn tối thiểu bằng {x} lần đơn thường: chưa phải lý do chính."
+  min_spend_high: "Đơn tối thiểu bằng {x} lần đơn thường: hơi cao, nên hạ xuống."
+  top_hours: "Khách dùng nhiều nhất lúc {hours}."
+  actions: {narrow: "Chỉ gửi cho người gần quán, hay mua {industry_noun}", min_spend: "Hạ đơn tối thiểu xuống", keep: "Giữ nguyên"}
+  segment_names:
+    active: "khách đang mua"
+    lapsed: "khách lâu chưa quay lại"
+    dormant: "khách lâu lắm không mua"
+    never_vertical: "người chưa từng mua nhưng hay mua {industry_noun}"
+    never_other: "người chưa từng mua, ít mua ngành này"
+
+# ---------------------------------------------------------------------
+# Brief của create_campaign_draft (lời thường)
+# ---------------------------------------------------------------------
+brief_template: |
+  KẾ HOẠCH KHUYẾN MÃI · {merchant_name}
+  Mục tiêu: {objective_label} · Ngân sách {budget} · {days} ngày
+
+  ƯU ĐÃI
+  - Chính: {primary_text} · {primary_stock} voucher · mỗi khách tối đa {usage_limit} lần
+  - Phụ: {secondary_text} · {secondary_stock} voucher
+
+  ĐỐI TƯỢNG KHÁCH HÀNG ({target_set_label})
+  - Vị trí: {location}
+  - Độ tuổi, giới tính: {demographic}
+  - Quan hệ với quán: {relations}
+  - Thói quen chi tiêu: {habit}
+  - Loại trừ: {exclude}
+  - Mức chi tiêu: Chưa có dữ liệu
+  - Nhắm tới khoảng: {pool} người
+
+  DỰ KIẾN (ước tính từ các quán tương tự, độ chắc chắn: {confidence})
+  - ~{redeems} lượt dùng · tốn ~{cost}
+
+  CẦN LƯU Ý
+  {plain_warnings}
+
+# ---------------------------------------------------------------------
+# v3.2 – Màn hình Chương trình (theo dõi & chỉnh) và Cấu hình
+# ---------------------------------------------------------------------
+navigation: ["Lên kế hoạch", "Chương trình", "Cấu hình (Nội bộ)"]
+
+campaign_status:
+  pending_approval: "Chờ duyệt"
+  running: "Đang chạy"
+  paused: "Tạm dừng"
+  ended: "Đã kết thúc"
+
+campaign_screen:
+  kpis: ["Lượt dùng so với kế hoạch", "Ngân sách đã tiêu", "Chi phí mỗi lượt dùng", "Đơn có dùng voucher"]
+  chart: "Lượt dùng mỗi ngày so với kế hoạch (vạch xanh); vạch dọc = ngày đã chỉnh"
+  by_segment_columns: ["Nhóm", "Đã gửi", "Đã dùng", "Cứ 100 voucher"]
+  suggestions_title: "Trợ lý đề xuất"
+  suggestion_effect_prefix: "Nếu áp dụng: "
+  history_title: "Đã chỉnh"
+  ended_title: "Tổng kết sau {days} ngày"
+  ended_reuse: "Lên kế hoạch mới từ chương trình này"
+  data_level_title: "Mức dữ liệu của quán"
+  data_level_labels: {campaign: "Cơ bản", momo_txn: "MoMo", total_revenue: "Đầy đủ"}
+  data_level_hint: "Bật thêm lớp 2–3 để biết khuyến mãi kéo được khách mới hay chỉ giảm giá cho khách cũ, và có làm doanh thu tổng tăng không."
+
+adjust_chat:
+  title: "Chỉnh chương trình"
+  placeholder: 'vd "tăng ngân sách 10%", "tăng mức giảm lên 8k", "hạ đơn tối thiểu còn 38k"'
+  ask_ambiguous: "Bạn muốn tăng {x}% cho phần nào?"      # nút: Ngân sách +x% / Mức giảm +x%
+  estimated: "Mình đã ước tính lại cho {change}. Xem bảng so sánh, đồng ý thì bấm Áp dụng."
+  table_rows: ["Ưu đãi chính", "Ngân sách", "Lượt dùng/ngày (từ mai)", "Dự kiến lượt dùng cả kỳ", "Dự kiến chi phí cả kỳ", "Chi phí mỗi lượt dùng", "Hết ngân sách"]
+  method_note: "Cách ước tính: tốc độ dùng thực tế 3 ngày gần nhất × thay đổi tỉ lệ dùng theo các quán tương tự có cùng kiểu ưu đãi, chặn theo ngân sách còn lại. Số là ước tính."
+  applied: "Đã áp dụng từ ngày {day}: {change}. Biểu đồ và số dự kiến đã cập nhật."
+  warnings:
+    CHANGE_OVER_MARGIN: "Mức giảm vượt {pct}% tiền lời mỗi đơn: dễ lỗ"
+    CHANGE_MIN_SPEND_HIGH: "Đơn tối thiểu cao hơn 1,6 lần đơn thường: rất ít khách đạt"
+    BUDGET_NOT_BINDING: "Ngân sách hiện chưa phải giới hạn, nên thêm ngân sách không làm tăng lượt dùng. Muốn nhiều lượt dùng hơn: tăng mức giảm, hạ đơn tối thiểu hoặc mở rộng đối tượng."
+
+config_screen:
+  intro: "Đội vận hành chỉnh luật của agent mà không cần sửa code: mỗi ô là một dòng trong knowledge/*.yaml. Thay đổi áp dụng cho lần lên kế hoạch tiếp theo."
+  tabs: ["Playbook theo mục tiêu", "Guardrail & ngân sách", "Đối tượng khách hàng", "Theo dõi & tự động", "Luồng & phân quyền", "Lịch sử thay đổi"]
+  reset: "Khôi phục mặc định"

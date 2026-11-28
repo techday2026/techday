@@ -1,0 +1,58 @@
+# =====================================================================
+# v3.2 – Theo dõi chương trình đang chạy: khi nào trợ lý đưa đề xuất, đề xuất gì.
+# scripts/monitor.py đọc output của fetch_campaign_performance (replay.py / dữ liệu thật)
+# và trả danh sách đề xuất. Trợ lý CHỈ đề xuất; người bấm áp dụng (trừ auto_pause do người bật trước).
+# Màn hình Cấu hình (CMS) sửa các ngưỡng ở đây.
+# =====================================================================
+version: 0.1
+
+thresholds:
+  min_day: 2                    # bắt đầu đánh giá từ ngày này
+  pace_low: 0.85                # lượt dùng lũy kế < 85% kế hoạch pro-rata -> chậm
+  pace_high: 1.15               # > 115% -> nhanh
+  burn_high: 1.15               # ngân sách đã tiêu / pro-rata > 1.15 -> tiêu nhanh
+  no_use_ratio: 0.15            # < 15% kế hoạch -> gần như không ai dùng
+  seg_low_conv_ratio: 0.5       # chuyển đổi nhóm < 50% trung bình -> nhóm yếu
+  weak_min_delivery_share: 0.2  # nhóm yếu chiếm ≥ 20% số voucher đã gửi mới đáng đề xuất
+  min_spend_ratio_high: 1.2     # đơn tối thiểu / AOV > 1.2 và đang chậm -> đề xuất hạ
+  top_hours_share: 0.35         # 3 giờ đông nhất chiếm ≥ 35% lượt dùng -> gợi ý giờ nhắc
+
+automation:
+  auto_pause: false             # mặc định tắt
+  auto_pause_cost_ratio: 1.5    # chi phí mỗi lượt > 1.5 × kế hoạch -> tự tạm dừng (nếu bật)
+
+# Hành động -> cách chỉnh (map sang update_campaign). Tác động ước tính lại bằng scripts/estimate_change.py
+actions:
+  narrow:    {label: "Ngừng gửi cho nhóm dùng ít", change: "target_set=narrow hoặc bỏ segment yếu"}
+  minspend:  {label: "Hạ đơn tối thiểu", change: "min_spend_factor 0.85 (design_plan)"}
+  cap_daily: {label: "Giới hạn số voucher mỗi ngày", change: "daily_cap = stock còn lại / ngày còn lại"}
+  budget_up: {label: "Thêm 30% ngân sách", change: "budget × 1.3"}
+  notify:    {label: "Gửi nhắc nhở vào giờ đông", change: "push trước top_hours"}
+  boost:     {label: "Tăng mức giảm", change: "discount × 1.2 (kiểm guardrail margin)"}
+  broaden:   {label: "Mở rộng đối tượng", change: "target_set=broad"}
+  pause:     {label: "Tạm dừng"}
+  resume:    {label: "Chạy tiếp"}
+
+# Thứ tự hiển thị và lời cho chủ quán ({...} điền từ signals)
+rules:
+  AUTO_PAUSE:   {level: r, title: "Chi phí mỗi lượt dùng vượt ngưỡng tự dừng", actions: [pause]}
+  NO_USE:       {level: r, title: "Chạy {day} ngày nhưng gần như chưa ai dùng", actions: [boost, broaden, pause],
+                 effect: "Tăng mức giảm thường kéo lượt dùng lên rõ nhất; mở rộng đối tượng giúp nhiều người thấy hơn."}
+  WEAK_SEGMENT: {level: w, title: "Một số nhóm khách nhận voucher nhưng gần như không dùng", actions: [narrow],
+                 effect: "Dồn voucher cho nhóm dùng nhiều hơn."}
+  MIN_SPEND_HIGH: {level: w, title: "Đơn tối thiểu đang cao so với đơn thường", actions: [minspend],
+                 effect: "Nhiều khách dùng hơn, nhưng mỗi đơn nhỏ hơn một chút."}
+  SLOW:         {level: w, title: "Lượt dùng thấp hơn kế hoạch {gap}%", actions: [boost],
+                 effect: "Có thể chờ thêm 1–2 ngày, hoặc tăng mức giảm."}
+  BURN_FAST:    {level: w, title: "Ngân sách đang tiêu nhanh hơn dự kiến", actions: [cap_daily, budget_up],
+                 effect: "Giới hạn voucher mỗi ngày để chạy đủ thời gian; hoặc thêm ngân sách nếu đang hiệu quả."}
+  GOOD:         {level: g, title: "Chạy tốt hơn dự kiến", actions: [budget_up], effect: "Có thể thêm ngân sách để tận dụng đà tốt."}
+  PEAK_HOURS:   {level: i, title: "Khách dùng nhiều nhất lúc {hours}", actions: [notify], effect: "Gửi nhắc nhở ngay trước các giờ này."}
+  ON_TRACK:     {level: g, title: "Đang đúng kế hoạch, chưa cần chỉnh", actions: []}
+  WAITING:      {level: i, title: "Đang thu thập số liệu", actions: []}
+
+# Mức dữ liệu của quán (màn hình Chương trình)
+data_levels:
+  - {key: campaign, label: "Dữ liệu chương trình", note: "Voucher đã gửi, đã dùng, chi phí: MoMo luôn có"}
+  - {key: momo_txn, label: "Giao dịch MoMo của quán", note: "Cần quán đồng ý chia sẻ (merchant nội bộ: có sẵn). Mở thêm: khách mới / khách cũ, so sánh trước–sau"}
+  - {key: total_revenue, label: "Doanh thu tổng của quán", note: "Quán tự nhập theo tuần (cả tiền mặt). Mở thêm: tỉ trọng doanh thu đến từ khuyến mãi"}

@@ -51,6 +51,7 @@ const sentTexts = () =>
     .map(([, init]) => JSON.parse(String(init?.body)).text as string)
 
 beforeEach(() => {
+  window.history.replaceState(null, '', '/chat')
   reply = (text) => (text.includes('Chốt plan') ? { ...PLAN_STATE, draft: DRAFT } : PLAN_STATE)
   fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
@@ -89,18 +90,27 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock)
 })
 
+async function switchMode(name: 'Chủ quán' | 'Nội bộ') {
+  fireEvent.click(await screen.findByRole('button', { name: /^Chế độ hiển thị/ }))
+  fireEvent.click(await screen.findByRole('radio', { name: new RegExp(`^${name}`) }))
+}
+
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
   localStorage.clear()
 })
 
-async function sendSample() {
+const OWNER_TITLE = 'Giảm 6.000đ cho đơn từ 42.000đ, chạy 14 ngày'
+
+// "Nội bộ" shows the detailed tool output; "Chủ quán" (default) the plain 3-step panel.
+async function sendSample(mode: 'internal' | 'owner' = 'internal') {
   render(<Workspace onLogout={() => {}} onSessionExpired={() => {}} />)
+  if (mode === 'internal') await switchMode('Nội bộ')
   const sample = await screen.findByRole('button', { name: SAMPLE_PROMPT })
   await vi.waitFor(() => expect(sample).toBeEnabled())
   fireEvent.click(sample)
-  await screen.findByRole('heading', { name: /Plan v2/ })
+  await screen.findByRole('heading', { name: mode === 'internal' ? /Plan v2/ : OWNER_TITLE })
 }
 
 const decisionRow = () => screen.getAllByRole('group', { name: 'Bạn quyết' }).at(-1)!
@@ -169,7 +179,7 @@ describe('Workspace', () => {
     const draftCard = (await screen.findByRole('heading', { name: /^Bản nháp campaign create_campaign_draft/ })).closest('section')!
     expect(within(draftCard).getByText('Chờ duyệt')).toBeInTheDocument()
     fireEvent.click(within(draftCard).getByRole('button', { name: 'Duyệt' }))
-    expect(await within(draftCard).findByText('Đã duyệt (sandbox)')).toBeInTheDocument()
+    expect(await within(draftCard).findByText('Đã duyệt')).toBeInTheDocument()
     expect(within(draftCard).queryByRole('button', { name: 'Duyệt' })).not.toBeInTheDocument()
 
     const who = (screen.getByRole('heading', { name: 'Ai quyết gì' }).closest('section'))!
@@ -195,7 +205,8 @@ describe('Workspace', () => {
 
   it('opens the raw data viewer on the team CSVs and filters rows', async () => {
     render(<Workspace onLogout={() => {}} onSessionExpired={() => {}} />)
-    expect(await screen.findByText(/Data: CSV của team \(mô phỏng\) · 400 merchant · 3\.000 campaign/)).toBeInTheDocument()
+    await switchMode('Nội bộ')
+    expect(await screen.findByText(/Data: CSV của team · 400 merchant · 3\.000 campaign/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Xem data thô' }))
     const dialog = within(await screen.findByRole('dialog', { name: 'Data thô' }))
     // dim_merchant is listed first even though the API returns it second
@@ -214,7 +225,7 @@ describe('Workspace', () => {
     expect(await screen.findByText('Bản ROI: giảm 8.000đ cho đơn từ 96.000đ.')).toBeInTheDocument()
     expect(screen.getByText('Ưu tiên ROI', { selector: '.msg.user p' })).toBeInTheDocument()
     expect(screen.getByText('plan v1 · 804 lượt')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: /Plan v2/ })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: OWNER_TITLE })).toBeInTheDocument()
     expect(fetchMock.mock.calls.some(([u, i]) => String(u).endsWith('/conversations') && i?.method === 'POST')).toBe(false)
   })
 

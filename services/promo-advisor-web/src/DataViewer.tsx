@@ -3,7 +3,7 @@ import { getDataCsv, getDataTable } from './api'
 import { num } from './format'
 import type { DataInfo, DataTable } from './types'
 
-type Props = { info: DataInfo; onClose: () => void }
+type Props = { info: DataInfo; onClose: () => void; initial?: string }
 
 // Preferred order, as in the team's data dictionary; other tables follow alphabetically.
 const ORDER = [
@@ -19,9 +19,9 @@ const ORDER = [
 ]
 const rank = (n: string) => (ORDER.includes(n) ? ORDER.indexOf(n) : ORDER.length)
 
-function DataViewer({ info, onClose }: Props) {
+function DataViewer({ info, onClose, initial }: Props) {
   const tables = [...info.tables].sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name))
-  const [name, setName] = useState(tables[0]?.name ?? '')
+  const [name, setName] = useState(initial ?? tables[0]?.name ?? '')
   const [q, setQ] = useState('')
   const [table, setTable] = useState<DataTable | null>(null)
   const [status, setStatus] = useState<string | null>(null)
@@ -105,11 +105,6 @@ function DataViewer({ info, onClose }: Props) {
             Đóng
           </button>
         </div>
-        <p className="muted-inline">
-          CSV của team (gói skill promo-advisor, <code>mock_data/output</code>), đúng bộ file các tool đang đọc. Merchant,
-          campaign và replay là dữ liệu mô phỏng; <code>user_profile_district_agg</code> là aggregate thật theo quận
-          (snapshot 25/11).
-        </p>
         <div className="modal-body">
           {table && table.name === name && (
             <table className="data-table">

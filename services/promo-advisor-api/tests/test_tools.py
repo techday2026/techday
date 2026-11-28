@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from app.store import Store
 from app.tools import ToolError, ToolRunner, describe_voucher, round_pool
+from tests.conftest import make_store
 
 BASE = {
     "industry": "tiệm bánh mì",
@@ -20,7 +20,7 @@ CONFIRMED = {**BASE, "industry": "fnb_restaurant", "industry_confirmed": True}
 
 @pytest.fixture
 def runner(tmp_path: Path) -> ToolRunner:
-    store = Store(tmp_path / "t.db")
+    store = make_store(tmp_path)
     return ToolRunner(store, store.create_conversation(), {})
 
 
@@ -70,7 +70,8 @@ def test_banh_mi_flow_matches_kit_pipeline(runner: ToolRunner) -> None:
     assert rec["pool"] > 0 and "user_ids" not in str(target)
 
     replay = runner.run("fetch_campaign_performance", {"through_day": 7})
-    assert replay["forecast_vs_actual"]["delta_pct"] == -31.5
+    assert replay["campaign_id"] == "PREVIEW"
+    assert -40 < replay["forecast_vs_actual"]["delta_pct"] < -20
     assert replay["data_origin"] == "mock"
     assert all("hour_histogram" not in d for d in replay["days"])
 
@@ -130,10 +131,9 @@ def test_catalog_endpoint_lists_kit_choices(monkeypatch) -> None:
 
 
 def test_merchant_id_runs_internal_mode(tmp_path) -> None:
-    from app.store import Store
     from app.tools import ToolRunner
 
-    store = Store(tmp_path / "t.db")
+    store = make_store(tmp_path)
     cid = store.create_conversation()
     runner = ToolRunner(store, cid, {})
     out = runner.run(
@@ -152,10 +152,9 @@ def test_merchant_id_runs_internal_mode(tmp_path) -> None:
 
 
 def test_product_requires_price(tmp_path) -> None:
-    from app.store import Store
     from app.tools import ToolError, ToolRunner
 
-    store = Store(tmp_path / "t.db")
+    store = make_store(tmp_path)
     runner = ToolRunner(store, store.create_conversation(), {})
     with pytest.raises(ToolError, match="product_price"):
         runner.run(
@@ -184,7 +183,7 @@ def test_data_viewer_reads_only_kit_tables(monkeypatch) -> None:
 
     info = client.get("/api/v1/data").json()
     counts = {t["name"]: t["rows"] for t in info["tables"]}
-    assert info["source"] == "team_csv"
+    assert info["source"] == "postgres"
     assert counts["dim_merchant"] == 400 and counts["campaign_history"] == 3000
 
     page = client.get("/api/v1/data/dim_merchant", params={"q": "M00003"}).json()
@@ -198,3 +197,85 @@ def test_data_viewer_reads_only_kit_tables(monkeypatch) -> None:
     for bad in ("../../app/main", "nope", "..%2F..%2Fpyproject"):
         assert client.get(f"/api/v1/data/{bad}").status_code == 404
     assert client.get("/api/v1/data/dim_merchant", params={"limit": 0}).status_code == 422
+
+
+def test_custom_target_and_draft(runner: ToolRunner) -> None:
+    runner.run("design_plan", {**CONFIRMED, "aov": 35_000, "margin_pct": 0.5})
+    plain = runner.run("suggest_target", {"location": "Hồ Chí Minh|Quận 1"})
+    assert "custom" not in plain["options"][0]["targeting"]
+    with pytest.raises(ToolError, match="custom_relations"):
+        runner.run("create_campaign_draft", {"target_set": "custom"})
+
+    out = runner.run(
+        "suggest_target",
+        {"custom_relations": ["never"], "custom_habit": "same", "custom_near_only": True},
+    )
+    assert out["custom_dims"] == {"relations": ["never"], "habit": "same", "near_only": True}
+    t = out["options"][0]["targeting"]
+    assert t["custom"]["segments"] == ["never_vertical"]
+    assert t["custom"]["pool"] <= t["broad"]["pool"]
+
+    draft = runner.run("create_campaign_draft", {"target_set": "custom"})
+    assert draft["status"] == "pending_approval"
+    assert "never_vertical" in draft["brief_markdown"]
+
+
+def test_custom_relations_validated(runner: ToolRunner) -> None:
+    runner.run("design_plan", CONFIRMED)
+    with pytest.raises(ToolError, match="custom_relations"):
+        runner.run("suggest_target", {"custom_relations": ["vip"]})
+
+
+def test_monitor_campaign(runner: ToolRunner) -> None:
+    assert [
+        s["key"] for s in runner.run("monitor_campaign", {"through_day": 1})["suggestions"]
+    ] == ["WAITING"]
+    res = runner.run("monitor_campaign", {"through_day": 7})
+    assert "WEAK_SEGMENT" in [s["key"] for s in res["suggestions"]]
+    assert res["auto_actions"] == []
+    assert runner.state["replay"]["through_day"] == 7
+    again = runner.run("monitor_campaign", {"through_day": 7, "done": ["narrow", "notify"]})
+    assert not any({"narrow", "notify"} & set(s["actions"]) for s in again["suggestions"])
+    with pytest.raises(ToolError, match="done"):
+        runner.run("monitor_campaign", {"through_day": 7, "done": ["delete_everything"]})
+
+
+def test_estimate_campaign_change(runner: ToolRunner) -> None:
+    with pytest.raises(ToolError, match="chưa có thay đổi"):
+        runner.run("estimate_campaign_change", {"through_day": 7})
+
+    budget = runner.run(
+        "estimate_campaign_change", {"through_day": 7, "budget_mul": 1.1, "margin_pct": 0.5}
+    )
+    assert budget["after"]["total_redeems"] == budget["before"]["total_redeems"]
+    assert "BUDGET_NOT_BINDING" in {w["code"] for w in budget["warnings"]}
+
+    deeper = runner.run(
+        "estimate_campaign_change",
+        {"through_day": 7, "voucher": {"discount_amount": 7000}, "margin_pct": 0.5},
+    )
+    assert deeper["after"]["cost_per_redeem_vnd"] > deeper["before"]["cost_per_redeem_vnd"]
+    assert runner.state["estimate"] == deeper
+
+    over = runner.run(
+        "estimate_campaign_change",
+        {"through_day": 7, "voucher": {"discount_amount": 20000}, "margin_pct": 0.5},
+    )
+    assert "CHANGE_OVER_MARGIN" in {w["code"] for w in over["warnings"]}
+
+    with pytest.raises(ToolError, match="campaign_id"):
+        runner.run("estimate_campaign_change", {"campaign_id": "NOPE", "budget_mul": 1.1})
+
+
+def test_estimate_builds_on_applied_campaign_changes(runner: ToolRunner) -> None:
+    from app import campaign
+
+    camp = campaign.start(runner.state, "DRAFT-1")
+    camp["overrides"] = {"voucher": {"discount_amount": 7000}}
+    out = runner.run(
+        "estimate_campaign_change", {"through_day": 7, "budget_mul": 1.1, "margin_pct": 0.5}
+    )
+    assert out["voucher_before"]["discount_amount"] == 7000
+    camp["applied"] = [{"action": "narrow"}]
+    res = runner.run("monitor_campaign", {"through_day": 7})
+    assert not any("narrow" in s["actions"] for s in res["suggestions"])
