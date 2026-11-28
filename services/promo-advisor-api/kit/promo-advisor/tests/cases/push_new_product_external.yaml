@@ -1,0 +1,40 @@
+id: push_new_product_external
+why: 'External: không có khách cũ → chỉ còn never_*; lọc tuổi dùng share toàn quốc'
+s1_input:
+  merchant_id: null
+  text: quán sắp ra món trà vải mới, muốn nhiều người uống thử
+  budget: 5000000
+  duration_days: 21
+  declared:
+    industry: fnb_cafe_tea
+    scale: micro
+    region: HCM
+    product_name: Trà vải hoa hồng
+    product_price: 45000
+s1_expect:
+  mode: external
+  objective: push_new_product
+  customers.active: null
+s3_expect:
+  note: 'S3 chưa build: dùng tests/fixtures/<id>/s3_options.json làm stand-in. Khi
+    S3 xong, so output S3 với fixture theo schemas/s3_options.schema.json'
+s4_run:
+  profile: tests/fixtures/push_new_product_external/s1_profile.json
+  options: tests/fixtures/push_new_product_external/s3_options.json
+  location: Hồ Chí Minh|Quận 1
+  ages: '[2]. 18 - 22 y/o,[3]. 23 - 26 y/o'
+  location_note: declared
+s4_expect:
+  allowed_segments:
+  - active
+  - lapsed
+  - never_vertical
+  - dormant
+  - never_other
+  segments_zero:
+  - active
+  - lapsed
+  - dormant
+  warnings_include:
+  - NO_CUSTOMER_DATA
+  - DEMOGRAPHIC_ASSUMED_INDEPENDENT

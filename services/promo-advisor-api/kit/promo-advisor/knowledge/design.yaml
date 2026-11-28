@@ -1,0 +1,50 @@
+# =====================================================================
+# Cấu hình cho S1 (profile), S2 (benchmark), S3 (design_plan). Không hardcode trong code.
+# Ngưỡng guardrail / trọng số / peer fallback nằm ở common.yaml và objectives/*.yaml.
+# =====================================================================
+version: 0.1
+
+# Ngành người dùng mô tả bằng chữ -> ngành của kit (agent gợi ý, người xác nhận; không hợp thì 'overall')
+# Thứ tự trong candidates = độ ưu tiên gợi ý. Khớp theo chuỗi con, không phân biệt hoa thường.
+industry_aliases:
+  fnb_restaurant:     ["bánh mì", "banh mi", "phở", "pho", "bún", "cơm", "quán ăn", "nhà hàng", "xôi", "hủ tiếu", "lẩu", "nướng", "ăn vặt", "food"]
+  fnb_cafe_tea:       ["cafe", "cà phê", "ca phe", "coffee", "trà sữa", "tra sua", "trà", "nước ép", "sinh tố", "kem", "bánh ngọt", "bakery"]
+  retail_convenience: ["tạp hóa", "tap hoa", "minimart", "cửa hàng tiện lợi", "siêu thị", "mini mart"]
+  fashion:            ["thời trang", "quần áo", "shop", "giày", "túi xách", "boutique"]
+  beauty_spa:         ["spa", "nail", "làm đẹp", "salon", "tóc", "mỹ phẩm", "massage"]
+# Ngành gần nhau để gợi ý thêm ứng viên thứ hai khi khớp từ khóa (vd bánh mì: quán ăn trước, cafe/bakery sau)
+industry_neighbors:
+  fnb_restaurant: [fnb_cafe_tea]
+  fnb_cafe_tea: [fnb_restaurant]
+
+# Mẫu dùng để so cùng thiết kế (P1, P2 của data_dictionary): campaign trong dải thiết kế của phương án
+benchmark:
+  design_band: {eff_pct: 0.05, min_spend_ratio: 0.25}
+  min_band_sample: 10          # ít hơn thì mở rộng dải gấp đôi, rồi dùng RR trung vị của peer group
+
+# Sinh ứng viên: lưới trong khoảng playbook
+candidates:
+  pct_points: 5                # số mức % giảm thực tế trong dải playbook
+  ratio_points: 3              # số mức min_spend / AOV trong dải playbook (nếu có dải)
+  default_ratio_range: [0.9, 1.0]   # khi playbook chỉ có max_ratio
+  keep_options: 4              # số phương án trả về
+  rounding: {amount: 1000, min_spend: 1000}
+
+budget:
+  utilization_target: 0.92     # stock = budget * 0.92 / (expected_rr * effective_discount)
+  split: {primary: 0.7, secondary: 0.3}
+
+# Dịch chuyển trọng số theo ưu tiên của người dùng (cộng rồi chuẩn hóa)
+preference_shift:
+  balanced: {}
+  roi:      {cost_efficiency: 0.10, risk: 0.05, expected_rr: -0.05, reach: -0.10}
+  growth:   {expected_rr: 0.10, reach: 0.10, cost_efficiency: -0.10, risk: -0.10}
+
+# Ngưỡng điểm thành phần
+scoring:
+  budget_fit_best: [0.9, 1.0]  # utilization dự kiến trong khoảng này = 1 điểm
+  reach_neutral: 0.5           # khi chưa có reach_score từ S4
+  rr_full_score_percentile: 0.9
+
+# Các trường quyết định completeness / confidence của profile
+profile_fields: [industry, scale, region, branch_count, aov, margin_pct, repeat_rate_30d, peak_hours, offpeak_hours]

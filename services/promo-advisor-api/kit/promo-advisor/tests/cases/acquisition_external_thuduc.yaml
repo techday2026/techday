@@ -1,0 +1,36 @@
+id: acquisition_external_thuduc
+why: Địa chỉ theo tên mới phải map sang 3 quận cũ trong view
+s1_input:
+  merchant_id: null
+  text: mới mở quán ở Thủ Đức, cần khách
+  budget: 8000000
+  duration_days: 30
+  declared:
+    industry: fnb_restaurant
+    scale: micro
+    region: HCM
+    address: Thành phố Thủ Đức
+s1_expect:
+  mode: external
+  objective: acquisition_new_user
+s3_expect:
+  note: 'S3 chưa build: dùng tests/fixtures/<id>/s3_options.json làm stand-in. Khi
+    S3 xong, so output S3 với fixture theo schemas/s3_options.schema.json'
+s4_run:
+  profile: tests/fixtures/acquisition_external_thuduc/s1_profile.json
+  options: tests/fixtures/acquisition_external_thuduc/s3_options.json
+  location: Hồ Chí Minh|Thành phố Thủ Đức
+  ages: null
+  location_note: declared, tên mới
+s4_expect:
+  allowed_segments:
+  - never_vertical
+  - dormant
+  - never_other
+  warnings_include:
+  - DISTRICT_MAPPED
+  - NO_CUSTOMER_DATA
+  districts_equal:
+  - Thủ Đức
+  - Quận 2
+  - Quận 9

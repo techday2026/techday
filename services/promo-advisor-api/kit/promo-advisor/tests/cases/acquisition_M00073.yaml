@@ -1,0 +1,30 @@
+id: acquisition_M00073
+why: 'Khách mới: loại active/lapsed; ưu tiên never_vertical (có thói quen cafe/trà
+  sữa)'
+s1_input:
+  merchant_id: M00073
+  text: muốn có thêm khách mới quanh quán
+  budget: 10000000
+  duration_days: 21
+s1_expect:
+  mode: internal
+  objective: acquisition_new_user
+s3_expect:
+  note: 'S3 chưa build: dùng tests/fixtures/<id>/s3_options.json làm stand-in. Khi
+    S3 xong, so output S3 với fixture theo schemas/s3_options.schema.json'
+s4_run:
+  profile: tests/fixtures/acquisition_M00073/s1_profile.json
+  options: tests/fixtures/acquisition_M00073/s3_options.json
+  location: null
+  ages: null
+  location_note: 'mock: Hồ Chí Minh|Quận 3'
+s4_expect:
+  allowed_segments:
+  - never_vertical
+  - dormant
+  - never_other
+  excluded_segments:
+  - active
+  - lapsed
+  warnings_include:
+  - CONSENT_UNVERIFIED

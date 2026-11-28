@@ -9,6 +9,12 @@ testpaths = ["tests"]
 [tool.ruff]
 line-length = 100
 target-version = "py314"
+# The DA kit is vendored as-is (kit/promo-advisor); its own tests run from tests/test_kit.py.
+extend-exclude = ["kit"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.pycodestyle]
+# The formatter keeps code at 100; long Vietnamese prompt / tool-description strings may run to 120.
+max-line-length = 120

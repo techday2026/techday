@@ -1,0 +1,101 @@
+{
+  "mode": "external",
+  "generated_at": "2026-11-26T10:00:00+07:00",
+  "merchant": {
+    "merchant_id": null,
+    "merchant_name": {
+      "value": "Cơm Tấm Nắng",
+      "source": "declared"
+    },
+    "industry": {
+      "value": "fnb_restaurant",
+      "source": "declared"
+    },
+    "scale": {
+      "value": "micro",
+      "source": "declared"
+    },
+    "region": {
+      "value": "HCM",
+      "source": "declared"
+    },
+    "branch_count": {
+      "value": 1,
+      "source": "declared"
+    }
+  },
+  "business": {
+    "aov": {
+      "value": 80000,
+      "source": "industry_default"
+    },
+    "monthly_txn": {
+      "value": null,
+      "source": "missing"
+    },
+    "monthly_users": {
+      "value": null,
+      "source": "missing"
+    },
+    "repeat_rate_30d": {
+      "value": 0.38,
+      "source": "industry_default"
+    },
+    "margin_pct": {
+      "value": 0.6,
+      "source": "declared"
+    },
+    "peak_hours": {
+      "value": [
+        "07-09",
+        "14-17"
+      ],
+      "source": "industry_default"
+    },
+    "offpeak_hours": {
+      "value": [
+        "10-12",
+        "20-22"
+      ],
+      "source": "industry_default"
+    }
+  },
+  "customers": {
+    "active": {
+      "value": null,
+      "source": "missing"
+    },
+    "lapsed": {
+      "value": null,
+      "source": "missing"
+    },
+    "dormant": {
+      "value": null,
+      "source": "missing"
+    }
+  },
+  "products": [],
+  "objective": {
+    "code": "acquisition_new_user",
+    "raw_text": "mới mở quán ở Thủ Đức, cần khách",
+    "match_confidence": 0.85,
+    "alternatives": []
+  },
+  "budget": {
+    "amount": 8000000,
+    "duration_days": 30
+  },
+  "completeness": {
+    "missing_required": [],
+    "missing_recommended": [
+      "aov"
+    ],
+    "filled_by_default": [
+      "aov",
+      "repeat_rate_30d",
+      "peak_hours",
+      "offpeak_hours"
+    ],
+    "profile_confidence": 0.58
+  }
+}

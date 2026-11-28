@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "replay_output.schema.json",
+  "title": "Replay (output tool fetch_campaign_performance)",
+  "type": "object",
+  "required": ["campaign_id", "through_day", "duration_days", "plan", "days", "forecast_vs_actual", "signals", "warnings", "source", "data_origin"],
+  "properties": {
+    "campaign_id": {"type": "string"},
+    "through_day": {"type": "integer", "minimum": 1},
+    "duration_days": {"type": "integer"},
+    "plan": {"type": "object", "description": "Kế hoạch của campaign: vc_stock, planned_budget, forecast_redeems_total, effective_discount, min_spend, merchant_aov"},
+    "days": {"type": "array", "items": {"type": "object", "required": ["day", "redeems", "cost_vnd", "budget_used_pct", "by_segment", "hour_histogram"],
+      "properties": {"day": {"type": "integer"}, "redeems": {"type": "integer"}, "cost_vnd": {"type": "integer"}, "gmv_vnd": {"type": "integer"},
+        "budget_used_pct": {"type": "number", "description": "Lũy kế, % planned_budget"},
+        "by_segment": {"type": "array", "items": {"type": "object", "properties": {"segment": {"type": "string"}, "delivery": {"type": "integer"}, "redeems": {"type": "integer"}, "conv_rate": {"type": ["number", "null"], "description": "redeem / delivery"}}}},
+        "hour_histogram": {"type": "array", "minItems": 24, "maxItems": 24, "items": {"type": "integer"}}}}},
+    "forecast_vs_actual": {"type": "object", "required": ["redeems_forecast", "redeems_actual", "delta_pct", "method"]},
+    "signals": {"type": "object", "description": "Dữ kiện đã tính để LLM chẩn đoán: pace_vs_plan, budget_burn_vs_prorata, projected_exhaustion_day, min_spend_over_aov, segments[], top_hours, top_hours_share_of_redeems. Script không kết luận nguyên nhân."},
+    "warnings": {"type": "array", "items": {"type": "object", "required": ["code", "message", "fix"], "properties": {"code": {"type": "string"}, "message": {"type": "string"}, "impact": {"type": "string"}, "fix": {"type": "string"}, "workaround": {"type": "string"}}}},
+    "source": {"enum": ["replay", "live"]},
+    "data_origin": {"enum": ["mock", "real"]}
+  }
+}

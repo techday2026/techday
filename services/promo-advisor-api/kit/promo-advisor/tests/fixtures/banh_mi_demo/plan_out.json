@@ -1,0 +1,451 @@
+{
+  "plan_version_inputs": {
+    "objective": "increase_aov",
+    "industry": "fnb_restaurant",
+    "scale": "micro",
+    "budget_vnd": 10000000,
+    "days": 14,
+    "aov_vnd": 35000,
+    "margin_pct": 0.5,
+    "preference": "balanced",
+    "min_spend_factor": 1.0
+  },
+  "industry_resolution": {
+    "industry": "fnb_restaurant",
+    "status": "suggested",
+    "candidates": [
+      {
+        "industry": "fnb_restaurant",
+        "label": "F&B – Nhà hàng / Quán ăn",
+        "reason": "khớp từ khóa 'bánh mì'"
+      },
+      {
+        "industry": "fnb_cafe_tea",
+        "label": "F&B – Cafe / Trà sữa",
+        "reason": "ngành gần F&B – Nhà hàng / Quán ăn"
+      }
+    ],
+    "note": "Agent hỏi người dùng xác nhận ngành; từ chối hết thì dùng industry=overall"
+  },
+  "profile": {
+    "mode": "external",
+    "generated_at": "2026-11-26T21:13:34+07:00",
+    "merchant": {
+      "merchant_id": null,
+      "merchant_name": {
+        "value": "Tiệm bánh mì A",
+        "source": "declared"
+      },
+      "industry": {
+        "value": "fnb_restaurant",
+        "source": "industry_default"
+      },
+      "scale": {
+        "value": "micro",
+        "source": "declared"
+      },
+      "region": {
+        "value": "HCM",
+        "source": "declared"
+      },
+      "branch_count": {
+        "value": 1,
+        "source": "declared"
+      }
+    },
+    "business": {
+      "aov": {
+        "value": 35000,
+        "source": "declared"
+      },
+      "monthly_txn": {
+        "value": null,
+        "source": "missing"
+      },
+      "monthly_users": {
+        "value": null,
+        "source": "missing"
+      },
+      "repeat_rate_30d": {
+        "value": 0.25,
+        "source": "industry_default"
+      },
+      "margin_pct": {
+        "value": 0.5,
+        "source": "declared"
+      },
+      "peak_hours": {
+        "value": [
+          "11-13",
+          "18-20"
+        ],
+        "source": "industry_default"
+      },
+      "offpeak_hours": {
+        "value": [
+          "14-17",
+          "21-22"
+        ],
+        "source": "industry_default"
+      }
+    },
+    "customers": {
+      "active": {
+        "value": null,
+        "source": "missing"
+      },
+      "lapsed": {
+        "value": null,
+        "source": "missing"
+      },
+      "dormant": {
+        "value": null,
+        "source": "missing"
+      }
+    },
+    "objective": {
+      "code": "increase_aov",
+      "raw_text": "tăng giá trị đơn",
+      "match_confidence": 1.0,
+      "alternatives": []
+    },
+    "budget": {
+      "amount": 10000000,
+      "duration_days": 14
+    },
+    "completeness": {
+      "missing_required": [],
+      "missing_recommended": [],
+      "filled_by_default": [
+        "industry",
+        "repeat_rate_30d",
+        "peak_hours",
+        "offpeak_hours"
+      ],
+      "profile_confidence": 0.567,
+      "input_completeness_pct": 55.6
+    }
+  },
+  "assumed_fields": [
+    "industry",
+    "repeat_rate_30d",
+    "peak_hours",
+    "offpeak_hours"
+  ],
+  "input_completeness_pct": 55.6,
+  "confidence": "high",
+  "confidence_score": 0.783,
+  "benchmark": {
+    "n_campaigns": 39,
+    "peer_group": "industry+scale+objective+voucher_scope",
+    "peer_fallback_level": 0,
+    "redeem_rate": 0.0811,
+    "cost_per_redeem_vnd": 13907,
+    "aov_vnd": 76000,
+    "gmv_per_cost": 7.31,
+    "by_voucher_type": [
+      {
+        "voucher_type": "fixed_amount",
+        "redeem_rate": 0.0857,
+        "n": 21
+      },
+      {
+        "voucher_type": "percent_with_cap",
+        "redeem_rate": 0.0805,
+        "n": 18
+      }
+    ],
+    "excluded": "campaign is_budget_capped bị loại khi tính RR",
+    "sample_ok": true,
+    "tried": [
+      {
+        "level": [
+          "industry",
+          "scale",
+          "objective",
+          "voucher_scope"
+        ],
+        "n": 39
+      }
+    ]
+  },
+  "primary": {
+    "option_id": "P",
+    "role": "primary",
+    "voucher_type": "fixed_amount",
+    "voucher_scope": "bill",
+    "discount_pct": null,
+    "discount_amount": 6000,
+    "cap_amount": null,
+    "min_spend": 42000,
+    "effective_discount": 6000,
+    "effective_discount_pct": 0.143,
+    "vc_stock": 12924,
+    "expected_rr": 0.083,
+    "rr_basis": "dải thiết kế, n=28",
+    "usage_limit_per_user": 1,
+    "duration_days": 14,
+    "budget_share": 0.7,
+    "budget_vnd": 7000000,
+    "expected_redeems": 1073,
+    "expected_cost_vnd": 6439907,
+    "gmv_per_cost": 7.0,
+    "score": 83.6,
+    "score_parts": {
+      "fit": 0.99,
+      "expected_rr": 0.494,
+      "reach": 0.5,
+      "cost_efficiency": 1.0,
+      "budget_fit": 1.0,
+      "risk": 0.643
+    },
+    "design_key": "fixed_amount|42000|0.143",
+    "eligibility": {
+      "include_buckets": [
+        "active",
+        "lapsed",
+        "dormant",
+        "never"
+      ],
+      "exclude_buckets": []
+    }
+  },
+  "secondary": {
+    "option_id": "S",
+    "role": "secondary",
+    "voucher_type": "percent_with_cap",
+    "voucher_scope": "bill",
+    "discount_pct": 0.2,
+    "discount_amount": null,
+    "cap_amount": 6000,
+    "min_spend": 42000,
+    "effective_discount": 6000,
+    "effective_discount_pct": 0.143,
+    "vc_stock": 5538,
+    "expected_rr": 0.083,
+    "rr_basis": "dải thiết kế, n=28",
+    "usage_limit_per_user": 1,
+    "duration_days": 14,
+    "budget_share": 0.3,
+    "budget_vnd": 3000000,
+    "expected_redeems": 459,
+    "expected_cost_vnd": 2759533,
+    "gmv_per_cost": 7.0,
+    "score": 80.9,
+    "score_parts": {
+      "fit": 0.9,
+      "expected_rr": 0.494,
+      "reach": 0.5,
+      "cost_efficiency": 1.0,
+      "budget_fit": 1.0,
+      "risk": 0.643
+    },
+    "design_key": "percent_with_cap|42000|0.143",
+    "eligibility": {
+      "include_buckets": [
+        "active",
+        "lapsed",
+        "dormant",
+        "never"
+      ],
+      "exclude_buckets": []
+    }
+  },
+  "options": [
+    {
+      "option_id": "A",
+      "role": "alternative",
+      "voucher_type": "fixed_amount",
+      "voucher_scope": "bill",
+      "discount_pct": null,
+      "discount_amount": 6000,
+      "cap_amount": null,
+      "min_spend": 42000,
+      "effective_discount": 6000,
+      "effective_discount_pct": 0.143,
+      "vc_stock": 18463,
+      "expected_rr": 0.083,
+      "rr_basis": "dải thiết kế, n=28",
+      "usage_limit_per_user": 1,
+      "duration_days": 14,
+      "budget_share": 1.0,
+      "budget_vnd": 10000000,
+      "expected_redeems": 1533,
+      "expected_cost_vnd": 9199939,
+      "gmv_per_cost": 7.0,
+      "score": 83.6,
+      "score_parts": {
+        "fit": 0.99,
+        "expected_rr": 0.494,
+        "reach": 0.5,
+        "cost_efficiency": 1.0,
+        "budget_fit": 1.0,
+        "risk": 0.643
+      },
+      "design_key": "fixed_amount|42000|0.143",
+      "eligibility": {
+        "include_buckets": [
+          "active",
+          "lapsed",
+          "dormant",
+          "never"
+        ],
+        "exclude_buckets": []
+      }
+    },
+    {
+      "option_id": "B",
+      "role": "alternative",
+      "voucher_type": "fixed_amount",
+      "voucher_scope": "bill",
+      "discount_pct": null,
+      "discount_amount": 7000,
+      "cap_amount": null,
+      "min_spend": 47000,
+      "effective_discount": 7000,
+      "effective_discount_pct": 0.149,
+      "vc_stock": 16129,
+      "expected_rr": 0.0815,
+      "rr_basis": "dải thiết kế, n=31",
+      "usage_limit_per_user": 1,
+      "duration_days": 14,
+      "budget_share": 1.0,
+      "budget_vnd": 10000000,
+      "expected_redeems": 1314,
+      "expected_cost_vnd": 9199503,
+      "gmv_per_cost": 6.71,
+      "score": 82.7,
+      "score_parts": {
+        "fit": 0.97,
+        "expected_rr": 0.485,
+        "reach": 0.5,
+        "cost_efficiency": 1.0,
+        "budget_fit": 1.0,
+        "risk": 0.628
+      },
+      "design_key": "fixed_amount|47000|0.149",
+      "eligibility": {
+        "include_buckets": [
+          "active",
+          "lapsed",
+          "dormant",
+          "never"
+        ],
+        "exclude_buckets": []
+      }
+    },
+    {
+      "option_id": "C",
+      "role": "alternative",
+      "voucher_type": "fixed_amount",
+      "voucher_scope": "bill",
+      "discount_pct": null,
+      "discount_amount": 7000,
+      "cap_amount": null,
+      "min_spend": 52000,
+      "effective_discount": 7000,
+      "effective_discount_pct": 0.135,
+      "vc_stock": 16659,
+      "expected_rr": 0.0789,
+      "rr_basis": "dải thiết kế, n=22",
+      "usage_limit_per_user": 1,
+      "duration_days": 14,
+      "budget_share": 1.0,
+      "budget_vnd": 10000000,
+      "expected_redeems": 1314,
+      "expected_cost_vnd": 9199470,
+      "gmv_per_cost": 7.43,
+      "score": 82.5,
+      "score_parts": {
+        "fit": 0.982,
+        "expected_rr": 0.47,
+        "reach": 0.5,
+        "cost_efficiency": 0.973,
+        "budget_fit": 1.0,
+        "risk": 0.663
+      },
+      "design_key": "fixed_amount|52000|0.135",
+      "eligibility": {
+        "include_buckets": [
+          "active",
+          "lapsed",
+          "dormant",
+          "never"
+        ],
+        "exclude_buckets": []
+      }
+    },
+    {
+      "option_id": "D",
+      "role": "alternative",
+      "voucher_type": "fixed_amount",
+      "voucher_scope": "bill",
+      "discount_pct": null,
+      "discount_amount": 5000,
+      "cap_amount": null,
+      "min_spend": 42000,
+      "effective_discount": 5000,
+      "effective_discount_pct": 0.119,
+      "vc_stock": 22155,
+      "expected_rr": 0.083,
+      "rr_basis": "dải thiết kế, n=24",
+      "usage_limit_per_user": 1,
+      "duration_days": 14,
+      "budget_share": 1.0,
+      "budget_vnd": 10000000,
+      "expected_redeems": 1839,
+      "expected_cost_vnd": 9199690,
+      "gmv_per_cost": 8.4,
+      "score": 82.3,
+      "score_parts": {
+        "fit": 0.93,
+        "expected_rr": 0.494,
+        "reach": 0.5,
+        "cost_efficiency": 1.0,
+        "budget_fit": 1.0,
+        "risk": 0.702
+      },
+      "design_key": "fixed_amount|42000|0.119",
+      "eligibility": {
+        "include_buckets": [
+          "active",
+          "lapsed",
+          "dormant",
+          "never"
+        ],
+        "exclude_buckets": []
+      }
+    }
+  ],
+  "totals": {
+    "redeems": 1532,
+    "cost_vnd": 9199440,
+    "gmv_vnd": 64344000,
+    "note": "gmv = số lượt x giá trị giỏ tối thiểu (ước lượng thận trọng); không phải doanh thu tăng thêm"
+  },
+  "weights_used": {
+    "fit": 0.3,
+    "expected_rr": 0.15,
+    "reach": 0.1,
+    "cost_efficiency": 0.25,
+    "budget_fit": 0.1,
+    "risk": 0.1
+  },
+  "warnings": [
+    {
+      "code": "LIABILITY_HIGH",
+      "message": "Nếu RR thực tế cao bất ngờ, chi phí tối đa vượt 2 x budget",
+      "impact": "Rủi ro vượt ngân sách",
+      "fix": "Giới hạn stock/ngày",
+      "workaround": "Theo dõi replay"
+    },
+    {
+      "code": "REACH_NOT_EVALUATED",
+      "message": "Chưa có reach từ suggest_target, điểm reach đặt trung tính",
+      "impact": "Xếp hạng chưa xét quy mô tệp",
+      "fix": "Chạy suggest_target rồi truyền reach_by_option",
+      "workaround": ""
+    }
+  ],
+  "source": "mock"
+}

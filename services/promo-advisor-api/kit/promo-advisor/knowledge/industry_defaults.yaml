@@ -1,0 +1,56 @@
+# =====================================================================
+# Default theo ngành × quy mô
+# - Skill 1: lấp field merchant không khai (source = industry_default)
+# - Mock data: generator đọc file này để sinh data nhất quán
+# Số liệu là GIẢ ĐỊNH cho mock, khi có data real thì thay bằng median thật.
+# =====================================================================
+
+scales:
+  micro:  {branch_count: [1, 1],   monthly_txn: [300, 1500]}
+  small:  {branch_count: [1, 3],   monthly_txn: [1500, 6000]}
+  medium: {branch_count: [4, 15],  monthly_txn: [6000, 30000]}
+  chain:  {branch_count: [16, 200], monthly_txn: [30000, 300000]}
+
+regions: [HCM, HN, DN, OTHER]
+
+industries:
+  fnb_cafe_tea:
+    label: "F&B – Cafe / Trà sữa"
+    aov: {micro: 45000, small: 55000, medium: 65000, chain: 70000}
+    margin_pct: 0.55
+    repeat_rate_30d: 0.38
+    peak_hours: ["07-09", "14-17"]
+    offpeak_hours: ["10-12", "20-22"]
+    base_rr: 0.32          # RR nền của ngành (mock)
+  fnb_restaurant:
+    label: "F&B – Nhà hàng / Quán ăn"
+    aov: {micro: 80000, small: 120000, medium: 220000, chain: 280000}
+    margin_pct: 0.40
+    repeat_rate_30d: 0.25
+    peak_hours: ["11-13", "18-20"]
+    offpeak_hours: ["14-17", "21-22"]
+    base_rr: 0.26
+  retail_convenience:
+    label: "Bán lẻ – Tạp hóa / Minimart"
+    aov: {micro: 70000, small: 90000, medium: 120000, chain: 110000}
+    margin_pct: 0.18
+    repeat_rate_30d: 0.45
+    peak_hours: ["17-20"]
+    offpeak_hours: ["09-11", "13-16"]
+    base_rr: 0.30
+  fashion:
+    label: "Thời trang"
+    aov: {micro: 250000, small: 350000, medium: 450000, chain: 550000}
+    margin_pct: 0.50
+    repeat_rate_30d: 0.08
+    peak_hours: ["19-21"]
+    offpeak_hours: ["10-15"]
+    base_rr: 0.15
+  beauty_spa:
+    label: "Làm đẹp / Spa"
+    aov: {micro: 200000, small: 300000, medium: 450000, chain: 600000}
+    margin_pct: 0.60
+    repeat_rate_30d: 0.15
+    peak_hours: ["17-20"]
+    offpeak_hours: ["09-12", "13-16"]
+    base_rr: 0.18

@@ -1,0 +1,401 @@
+merchant_id,merchant_name,industry,scale,region,branch_count,onboard_date
+M00001,Tiệm Trà Mây 001,fnb_cafe_tea,small,HN,3,2023-07-01
+M00002,Coffee Sen 002,fnb_cafe_tea,chain,DN,110,2023-04-26
+M00003,Nail Xanh 003,beauty_spa,small,HN,3,2023-12-29
+M00004,Nail Nhà 004,beauty_spa,small,HN,3,2023-02-27
+M00005,Beauty Phúc 005,beauty_spa,small,HCM,3,2023-03-03
+M00006,Beauty Đồng 006,beauty_spa,medium,HCM,8,2024-02-25
+M00007,Tạp Hóa Sen 007,retail_convenience,micro,HN,1,2024-09-06
+M00008,Cơm Kem 008,fnb_restaurant,micro,HN,1,2023-11-30
+M00009,Shop Cúc 009,fashion,micro,HCM,1,2024-03-04
+M00010,Cửa Hàng Phúc 010,retail_convenience,small,HN,3,2023-03-29
+M00011,Nhà Hàng Đồng 011,fnb_restaurant,medium,HCM,14,2023-09-17
+M00012,Bếp Đồng 012,fnb_restaurant,micro,HCM,1,2023-06-29
+M00013,Thời Trang Lam 013,fashion,small,DN,3,2024-05-15
+M00014,Tạp Hóa Phúc 014,retail_convenience,small,HCM,2,2024-08-24
+M00015,Boutique An 015,fashion,small,HN,3,2024-05-23
+M00016,Cửa Hàng Sài Gòn 016,retail_convenience,small,HCM,2,2024-01-29
+M00017,Spa Cam 017,beauty_spa,small,HCM,3,2025-01-09
+M00018,Tiệm Trà Sài Gòn 018,fnb_cafe_tea,micro,HN,1,2023-04-24
+M00019,Cửa Hàng Bống 019,retail_convenience,medium,HCM,9,2025-01-02
+M00020,Quán An 020,fnb_restaurant,micro,HN,1,2023-03-23
+M00021,Boutique Kem 021,fashion,micro,HCM,1,2024-03-26
+M00022,Cửa Hàng Phúc 022,retail_convenience,small,HCM,2,2024-09-07
+M00023,Thời Trang An 023,fashion,small,HCM,2,2025-05-15
+M00024,Cơm Lam 024,fnb_restaurant,small,OTHER,1,2023-08-26
+M00025,Thời Trang Lam 025,fashion,medium,HCM,4,2023-03-28
+M00026,Cửa Hàng Cúc 026,retail_convenience,small,HCM,1,2024-12-28
+M00027,Minimart Hồng 027,retail_convenience,micro,DN,1,2024-03-19
+M00028,Shop Bống 028,fashion,small,HN,1,2024-08-07
+M00029,Shop Đồng 029,fashion,small,HN,1,2023-06-19
+M00030,Bếp An 030,fnb_restaurant,micro,HN,1,2024-12-15
+M00031,Tiệm Trà Nắng 031,fnb_cafe_tea,chain,HCM,129,2024-06-15
+M00032,Quán Mây 032,fnb_restaurant,chain,DN,105,2023-02-28
+M00033,Coffee Lam 033,fnb_cafe_tea,small,OTHER,1,2024-05-29
+M00034,Minimart Cam 034,retail_convenience,micro,HN,1,2023-10-26
+M00035,Nail Hạ 035,beauty_spa,micro,OTHER,1,2025-01-13
+M00036,Tạp Hóa Sài Gòn 036,retail_convenience,small,HN,1,2023-04-17
+M00037,Bếp Sen 037,fnb_restaurant,small,DN,1,2023-04-07
+M00038,Thời Trang Nhà 038,fashion,micro,HN,1,2023-02-03
+M00039,Minimart Lam 039,retail_convenience,medium,HCM,13,2023-07-02
+M00040,Nail Gió 040,beauty_spa,micro,HCM,1,2025-06-11
+M00041,Nail Mộc 041,beauty_spa,micro,HCM,1,2025-05-22
+M00042,Spa Sen 042,beauty_spa,medium,OTHER,6,2025-03-15
+M00043,Coffee Mộc 043,fnb_cafe_tea,micro,HN,1,2024-11-25
+M00044,Minimart Sen 044,retail_convenience,micro,HCM,1,2024-11-03
+M00045,Tiệm Trà Mộc 045,fnb_cafe_tea,micro,DN,1,2023-04-21
+M00046,Spa Hạ 046,beauty_spa,micro,OTHER,1,2024-06-23
+M00047,Cafe Cam 047,fnb_cafe_tea,micro,OTHER,1,2024-11-30
+M00048,Minimart Kem 048,retail_convenience,micro,HCM,1,2023-01-13
+M00049,Quán Cam 049,fnb_restaurant,small,HN,1,2025-04-14
+M00050,Boutique Xanh 050,fashion,small,DN,1,2024-10-05
+M00051,Coffee Mây 051,fnb_cafe_tea,micro,OTHER,1,2023-04-22
+M00052,Trà Sữa Phúc 052,fnb_cafe_tea,micro,HN,1,2024-03-15
+M00053,Cơm Cam 053,fnb_restaurant,micro,HCM,1,2025-04-12
+M00054,Minimart Hồng 054,retail_convenience,small,HCM,1,2024-11-04
+M00055,Tạp Hóa Nắng 055,retail_convenience,chain,OTHER,152,2024-12-24
+M00056,Minimart Hồng 056,retail_convenience,medium,HCM,4,2023-09-17
+M00057,Nail Nhà 057,beauty_spa,medium,HN,13,2024-06-29
+M00058,Beauty Sài Gòn 058,beauty_spa,small,HCM,2,2025-04-13
+M00059,Cửa Hàng Hồng 059,retail_convenience,small,HN,2,2023-08-12
+M00060,Quán Hồng 060,fnb_restaurant,medium,HCM,13,2025-03-04
+M00061,Trà Sữa Phúc 061,fnb_cafe_tea,small,DN,1,2023-10-07
+M00062,Spa Nắng 062,beauty_spa,chain,HCM,46,2024-06-03
+M00063,Coffee Mộc 063,fnb_cafe_tea,micro,HCM,1,2023-06-25
+M00064,Trà Sữa Nắng 064,fnb_cafe_tea,micro,HN,1,2024-12-23
+M00065,Cơm Gió 065,fnb_restaurant,micro,OTHER,1,2024-12-14
+M00066,Nail Xanh 066,beauty_spa,micro,HCM,1,2023-07-25
+M00067,Cơm Mây 067,fnb_restaurant,small,HCM,1,2023-12-03
+M00068,Nail An 068,beauty_spa,micro,HCM,1,2025-01-20
+M00069,Cửa Hàng Hồng 069,retail_convenience,micro,OTHER,1,2025-01-29
+M00070,Cơm Nắng 070,fnb_restaurant,medium,HN,13,2024-07-08
+M00071,Thời Trang Gió 071,fashion,micro,HN,1,2025-05-20
+M00072,Beauty Hạ 072,beauty_spa,small,HN,1,2023-08-28
+M00073,Cafe Phúc 073,fnb_cafe_tea,small,HCM,2,2023-11-01
+M00074,Bếp Sài Gòn 074,fnb_restaurant,small,HCM,1,2024-09-09
+M00075,Nhà Hàng Cúc 075,fnb_restaurant,chain,HN,185,2024-11-24
+M00076,Cơm Hồng 076,fnb_restaurant,small,HN,1,2024-12-24
+M00077,Minimart An 077,retail_convenience,small,HN,1,2023-02-01
+M00078,Bếp Hồng 078,fnb_restaurant,small,HCM,3,2024-07-06
+M00079,Shop Nắng 079,fashion,medium,OTHER,5,2024-10-13
+M00080,Cafe Đồng 080,fnb_cafe_tea,chain,HN,98,2024-12-05
+M00081,Beauty An 081,beauty_spa,chain,HN,62,2023-02-15
+M00082,Cafe Xanh 082,fnb_cafe_tea,small,HN,1,2024-05-30
+M00083,Minimart Sen 083,retail_convenience,small,DN,3,2024-04-10
+M00084,Tạp Hóa Kem 084,retail_convenience,small,HCM,3,2023-04-16
+M00085,Shop Sen 085,fashion,small,DN,2,2023-07-07
+M00086,Thời Trang Kem 086,fashion,micro,DN,1,2024-07-25
+M00087,Bếp Sài Gòn 087,fnb_restaurant,small,HCM,3,2023-05-14
+M00088,Tiệm Trà Sen 088,fnb_cafe_tea,small,HN,2,2023-06-08
+M00089,Minimart Đồng 089,retail_convenience,chain,HN,41,2023-12-05
+M00090,Thời Trang Hồng 090,fashion,medium,HCM,15,2023-09-01
+M00091,Spa Phúc 091,beauty_spa,small,HN,1,2024-09-09
+M00092,Tạp Hóa Sen 092,retail_convenience,small,HCM,3,2025-05-21
+M00093,Tạp Hóa Sài Gòn 093,retail_convenience,small,OTHER,3,2024-12-04
+M00094,Tạp Hóa Mộc 094,retail_convenience,chain,HCM,178,2024-12-01
+M00095,Nail Cam 095,beauty_spa,micro,HN,1,2023-05-03
+M00096,Thời Trang Kem 096,fashion,micro,HCM,1,2023-08-10
+M00097,Cơm Sen 097,fnb_restaurant,micro,HCM,1,2023-01-14
+M00098,Beauty Mộc 098,beauty_spa,small,HCM,1,2023-02-16
+M00099,Nail Cam 099,beauty_spa,medium,DN,6,2023-08-09
+M00100,Tiệm Trà Kem 100,fnb_cafe_tea,medium,DN,14,2024-09-20
+M00101,Beauty Lam 101,beauty_spa,micro,HCM,1,2023-07-01
+M00102,Boutique Gió 102,fashion,medium,OTHER,11,2024-02-08
+M00103,Cafe Xanh 103,fnb_cafe_tea,medium,HCM,5,2024-09-30
+M00104,Cửa Hàng Gió 104,retail_convenience,small,HN,1,2023-01-04
+M00105,Trà Sữa Cúc 105,fnb_cafe_tea,medium,HCM,8,2023-03-24
+M00106,Shop Nắng 106,fashion,chain,DN,100,2023-08-18
+M00107,Boutique Phúc 107,fashion,small,OTHER,2,2023-09-29
+M00108,Minimart Nhà 108,retail_convenience,small,OTHER,2,2023-05-23
+M00109,Coffee Mây 109,fnb_cafe_tea,small,HN,1,2023-04-18
+M00110,Spa An 110,beauty_spa,micro,HCM,1,2023-10-02
+M00111,Boutique Cam 111,fashion,small,HCM,2,2025-01-26
+M00112,Bếp Sài Gòn 112,fnb_restaurant,small,HCM,1,2024-01-12
+M00113,Minimart An 113,retail_convenience,micro,HN,1,2024-05-30
+M00114,Cửa Hàng Nắng 114,retail_convenience,small,HCM,2,2023-08-10
+M00115,Shop Mây 115,fashion,small,HN,2,2023-11-21
+M00116,Nail Nắng 116,beauty_spa,medium,OTHER,14,2025-02-04
+M00117,Tạp Hóa Đồng 117,retail_convenience,small,HCM,2,2025-01-23
+M00118,Nhà Hàng An 118,fnb_restaurant,micro,DN,1,2023-03-06
+M00119,Spa Nắng 119,beauty_spa,micro,HCM,1,2023-10-28
+M00120,Shop Kem 120,fashion,medium,DN,4,2024-09-27
+M00121,Beauty Phúc 121,beauty_spa,small,HN,3,2023-04-18
+M00122,Minimart An 122,retail_convenience,chain,DN,200,2024-01-18
+M00123,Quán Cúc 123,fnb_restaurant,small,HCM,3,2024-07-30
+M00124,Quán Sen 124,fnb_restaurant,micro,HCM,1,2024-04-17
+M00125,Shop Kem 125,fashion,medium,HN,15,2023-06-30
+M00126,Nail Phúc 126,beauty_spa,chain,HCM,171,2023-12-20
+M00127,Quán Mộc 127,fnb_restaurant,medium,HN,9,2025-04-07
+M00128,Cafe Kem 128,fnb_cafe_tea,micro,HCM,1,2024-07-22
+M00129,Quán Lam 129,fnb_restaurant,micro,HN,1,2024-10-12
+M00130,Tạp Hóa Nhà 130,retail_convenience,micro,DN,1,2025-02-07
+M00131,Boutique Cúc 131,fashion,small,DN,2,2023-02-22
+M00132,Boutique Hồng 132,fashion,small,DN,2,2023-10-25
+M00133,Cửa Hàng Hồng 133,retail_convenience,medium,HN,9,2025-03-29
+M00134,Bếp Hạ 134,fnb_restaurant,medium,HN,8,2025-02-02
+M00135,Tạp Hóa Mây 135,retail_convenience,micro,OTHER,1,2024-07-20
+M00136,Shop Hạ 136,fashion,micro,HCM,1,2023-08-22
+M00137,Coffee Lam 137,fnb_cafe_tea,chain,HCM,42,2024-06-22
+M00138,Tạp Hóa Xanh 138,retail_convenience,micro,HN,1,2024-09-24
+M00139,Thời Trang Hồng 139,fashion,small,DN,2,2024-08-08
+M00140,Spa Cam 140,beauty_spa,medium,DN,9,2025-02-19
+M00141,Cafe Đồng 141,fnb_cafe_tea,medium,HN,9,2025-05-15
+M00142,Shop Cam 142,fashion,chain,HCM,167,2024-10-22
+M00143,Beauty Mộc 143,beauty_spa,micro,HCM,1,2023-04-22
+M00144,Cửa Hàng Hồng 144,retail_convenience,small,HN,3,2023-10-20
+M00145,Spa Đồng 145,beauty_spa,small,HCM,1,2024-05-14
+M00146,Cửa Hàng Lam 146,retail_convenience,chain,HCM,168,2023-02-19
+M00147,Nhà Hàng An 147,fnb_restaurant,micro,HN,1,2024-11-17
+M00148,Shop Hồng 148,fashion,medium,HN,8,2024-12-21
+M00149,Quán An 149,fnb_restaurant,micro,OTHER,1,2024-07-13
+M00150,Tạp Hóa Nhà 150,retail_convenience,small,HCM,3,2024-11-14
+M00151,Minimart Cúc 151,retail_convenience,medium,HCM,8,2025-02-06
+M00152,Minimart Kem 152,retail_convenience,medium,HN,7,2024-02-09
+M00153,Bếp Hồng 153,fnb_restaurant,micro,HCM,1,2024-09-03
+M00154,Trà Sữa Cúc 154,fnb_cafe_tea,micro,DN,1,2024-04-25
+M00155,Beauty Mây 155,beauty_spa,micro,HCM,1,2023-04-18
+M00156,Cửa Hàng Cúc 156,retail_convenience,chain,HN,27,2023-12-20
+M00157,Cửa Hàng Hạ 157,retail_convenience,small,HCM,1,2023-03-16
+M00158,Coffee Mộc 158,fnb_cafe_tea,micro,HN,1,2025-05-16
+M00159,Boutique Mây 159,fashion,micro,OTHER,1,2025-05-16
+M00160,Thời Trang Sài Gòn 160,fashion,small,OTHER,2,2023-07-31
+M00161,Tạp Hóa Sài Gòn 161,retail_convenience,chain,HN,113,2023-07-14
+M00162,Tạp Hóa Sài Gòn 162,retail_convenience,small,HCM,1,2023-10-18
+M00163,Cafe Mộc 163,fnb_cafe_tea,medium,HN,7,2023-08-14
+M00164,Boutique Mây 164,fashion,medium,HN,15,2025-06-14
+M00165,Cửa Hàng Cúc 165,retail_convenience,medium,DN,14,2024-02-28
+M00166,Trà Sữa An 166,fnb_cafe_tea,small,HN,1,2025-05-09
+M00167,Boutique Phúc 167,fashion,small,OTHER,1,2024-10-27
+M00168,Cafe Nhà 168,fnb_cafe_tea,micro,HCM,1,2025-06-05
+M00169,Cửa Hàng Sài Gòn 169,retail_convenience,small,HCM,3,2023-04-11
+M00170,Boutique Kem 170,fashion,micro,HCM,1,2024-09-20
+M00171,Spa Nhà 171,beauty_spa,small,HCM,2,2023-09-18
+M00172,Cafe Mộc 172,fnb_cafe_tea,medium,HN,7,2024-03-16
+M00173,Trà Sữa Gió 173,fnb_cafe_tea,small,DN,3,2024-04-21
+M00174,Bếp Nhà 174,fnb_restaurant,micro,HN,1,2025-02-15
+M00175,Thời Trang Sài Gòn 175,fashion,micro,OTHER,1,2024-03-10
+M00176,Tiệm Trà Cúc 176,fnb_cafe_tea,small,HCM,2,2023-02-12
+M00177,Quán An 177,fnb_restaurant,chain,HCM,17,2025-01-04
+M00178,Coffee Bống 178,fnb_cafe_tea,micro,HCM,1,2023-03-21
+M00179,Cửa Hàng Hồng 179,retail_convenience,small,HCM,1,2025-02-07
+M00180,Minimart Kem 180,retail_convenience,micro,OTHER,1,2024-11-26
+M00181,Nhà Hàng Nắng 181,fnb_restaurant,chain,HN,100,2025-03-29
+M00182,Beauty Đồng 182,beauty_spa,small,HCM,2,2024-12-20
+M00183,Coffee Gió 183,fnb_cafe_tea,micro,HCM,1,2024-01-08
+M00184,Spa Sen 184,beauty_spa,micro,HCM,1,2023-11-08
+M00185,Shop Hồng 185,fashion,medium,HN,12,2025-01-13
+M00186,Quán Nắng 186,fnb_restaurant,medium,HCM,13,2023-05-10
+M00187,Thời Trang Đồng 187,fashion,micro,OTHER,1,2024-04-01
+M00188,Quán Gió 188,fnb_restaurant,micro,HN,1,2025-06-12
+M00189,Quán An 189,fnb_restaurant,medium,HN,14,2023-05-29
+M00190,Thời Trang Mộc 190,fashion,micro,HN,1,2023-04-29
+M00191,Cơm Hồng 191,fnb_restaurant,small,HCM,1,2024-06-20
+M00192,Cafe Hồng 192,fnb_cafe_tea,medium,HN,7,2023-06-16
+M00193,Cửa Hàng Cúc 193,retail_convenience,small,HN,3,2024-05-25
+M00194,Cơm Phúc 194,fnb_restaurant,chain,HN,93,2025-04-28
+M00195,Trà Sữa Gió 195,fnb_cafe_tea,medium,HCM,15,2023-03-26
+M00196,Thời Trang Phúc 196,fashion,small,HCM,3,2023-11-20
+M00197,Beauty Xanh 197,beauty_spa,micro,OTHER,1,2025-06-04
+M00198,Nail Lam 198,beauty_spa,micro,HN,1,2024-08-02
+M00199,Nail Gió 199,beauty_spa,small,HN,2,2024-10-20
+M00200,Cửa Hàng Mây 200,retail_convenience,small,OTHER,1,2024-09-21
+M00201,Nail An 201,beauty_spa,medium,HCM,9,2024-10-31
+M00202,Tạp Hóa Cam 202,retail_convenience,chain,HN,85,2025-04-18
+M00203,Nail Sài Gòn 203,beauty_spa,small,HN,2,2024-06-06
+M00204,Nhà Hàng Nắng 204,fnb_restaurant,small,HN,3,2023-03-02
+M00205,Trà Sữa Mây 205,fnb_cafe_tea,small,HCM,1,2023-05-27
+M00206,Bếp Mộc 206,fnb_restaurant,micro,HCM,1,2025-05-09
+M00207,Cafe Nắng 207,fnb_cafe_tea,medium,HCM,14,2024-03-06
+M00208,Nhà Hàng Gió 208,fnb_restaurant,micro,HN,1,2024-02-14
+M00209,Quán Lam 209,fnb_restaurant,micro,OTHER,1,2023-08-09
+M00210,Thời Trang An 210,fashion,small,HCM,1,2023-09-23
+M00211,Cơm Sen 211,fnb_restaurant,medium,OTHER,14,2024-07-06
+M00212,Nail An 212,beauty_spa,chain,HCM,190,2023-10-02
+M00213,Bếp Đồng 213,fnb_restaurant,micro,HN,1,2025-01-31
+M00214,Minimart An 214,retail_convenience,micro,HCM,1,2023-08-16
+M00215,Tiệm Trà Gió 215,fnb_cafe_tea,small,HCM,3,2025-02-02
+M00216,Quán Sen 216,fnb_restaurant,small,DN,1,2023-07-06
+M00217,Thời Trang Nhà 217,fashion,micro,HCM,1,2025-03-17
+M00218,Nhà Hàng Bống 218,fnb_restaurant,medium,HCM,6,2023-02-25
+M00219,Cửa Hàng Cúc 219,retail_convenience,micro,OTHER,1,2024-05-31
+M00220,Nail Gió 220,beauty_spa,micro,HCM,1,2023-10-27
+M00221,Quán Kem 221,fnb_restaurant,micro,OTHER,1,2023-01-03
+M00222,Shop Lam 222,fashion,small,HN,2,2024-04-27
+M00223,Nail Hạ 223,beauty_spa,micro,OTHER,1,2023-04-24
+M00224,Trà Sữa Phúc 224,fnb_cafe_tea,chain,HN,46,2025-05-13
+M00225,Cơm Mộc 225,fnb_restaurant,micro,HCM,1,2023-05-22
+M00226,Beauty Nắng 226,beauty_spa,micro,HN,1,2025-05-23
+M00227,Minimart Xanh 227,retail_convenience,small,OTHER,1,2025-01-06
+M00228,Beauty Hồng 228,beauty_spa,small,OTHER,1,2024-09-05
+M00229,Cơm Hạ 229,fnb_restaurant,micro,DN,1,2024-08-14
+M00230,Boutique Đồng 230,fashion,medium,HCM,6,2025-04-11
+M00231,Minimart Sen 231,retail_convenience,small,OTHER,1,2023-09-10
+M00232,Nhà Hàng Lam 232,fnb_restaurant,micro,HCM,1,2024-01-26
+M00233,Trà Sữa Mây 233,fnb_cafe_tea,small,OTHER,2,2023-10-15
+M00234,Cửa Hàng Sài Gòn 234,retail_convenience,small,HN,2,2023-03-07
+M00235,Minimart Hạ 235,retail_convenience,chain,HCM,32,2024-09-02
+M00236,Beauty Cam 236,beauty_spa,micro,OTHER,1,2024-02-09
+M00237,Thời Trang Lam 237,fashion,chain,HN,114,2023-06-05
+M00238,Bếp Hạ 238,fnb_restaurant,chain,HN,88,2023-12-29
+M00239,Nail Nắng 239,beauty_spa,medium,OTHER,10,2023-10-25
+M00240,Minimart Hạ 240,retail_convenience,small,HCM,2,2024-02-01
+M00241,Quán Sài Gòn 241,fnb_restaurant,micro,HN,1,2024-08-23
+M00242,Boutique Hồng 242,fashion,micro,HCM,1,2023-10-21
+M00243,Tiệm Trà Sen 243,fnb_cafe_tea,medium,HN,6,2023-06-04
+M00244,Tiệm Trà Phúc 244,fnb_cafe_tea,micro,HCM,1,2023-09-10
+M00245,Thời Trang Xanh 245,fashion,chain,HN,117,2024-09-23
+M00246,Thời Trang Sen 246,fashion,small,HN,1,2023-02-27
+M00247,Bếp Mây 247,fnb_restaurant,chain,HN,116,2023-01-21
+M00248,Minimart Cam 248,retail_convenience,medium,HCM,11,2023-06-08
+M00249,Spa Sài Gòn 249,beauty_spa,medium,HN,12,2024-03-16
+M00250,Minimart Đồng 250,retail_convenience,micro,OTHER,1,2023-08-08
+M00251,Beauty Kem 251,beauty_spa,medium,HN,15,2025-06-16
+M00252,Shop Lam 252,fashion,medium,HN,12,2023-08-05
+M00253,Boutique Sài Gòn 253,fashion,micro,HN,1,2023-08-21
+M00254,Nhà Hàng Bống 254,fnb_restaurant,micro,OTHER,1,2025-01-04
+M00255,Tạp Hóa Mộc 255,retail_convenience,micro,DN,1,2023-10-30
+M00256,Tiệm Trà Cúc 256,fnb_cafe_tea,micro,HCM,1,2024-11-27
+M00257,Trà Sữa Sài Gòn 257,fnb_cafe_tea,chain,HCM,51,2023-01-24
+M00258,Cửa Hàng Kem 258,retail_convenience,small,OTHER,2,2023-03-04
+M00259,Spa Nhà 259,beauty_spa,medium,OTHER,7,2023-07-21
+M00260,Thời Trang Đồng 260,fashion,micro,HCM,1,2023-05-21
+M00261,Tạp Hóa Gió 261,retail_convenience,small,HN,3,2024-08-10
+M00262,Tiệm Trà Mộc 262,fnb_cafe_tea,chain,HCM,111,2024-09-07
+M00263,Shop Sài Gòn 263,fashion,chain,HN,48,2024-01-18
+M00264,Quán Sen 264,fnb_restaurant,small,DN,2,2024-09-05
+M00265,Beauty Mây 265,beauty_spa,medium,HCM,6,2024-11-04
+M00266,Thời Trang Xanh 266,fashion,small,HCM,3,2024-05-27
+M00267,Spa Phúc 267,beauty_spa,micro,HN,1,2023-09-10
+M00268,Cafe Mộc 268,fnb_cafe_tea,micro,HCM,1,2025-02-04
+M00269,Boutique Bống 269,fashion,micro,DN,1,2023-11-04
+M00270,Cafe Hồng 270,fnb_cafe_tea,micro,DN,1,2024-05-12
+M00271,Tạp Hóa An 271,retail_convenience,medium,HCM,10,2024-10-26
+M00272,Tạp Hóa Xanh 272,retail_convenience,medium,DN,10,2024-10-04
+M00273,Minimart Xanh 273,retail_convenience,small,HCM,2,2024-11-07
+M00274,Spa Hạ 274,beauty_spa,micro,HCM,1,2023-06-08
+M00275,Tiệm Trà Cúc 275,fnb_cafe_tea,small,HCM,3,2025-06-07
+M00276,Thời Trang Mây 276,fashion,small,OTHER,3,2025-05-28
+M00277,Beauty Bống 277,beauty_spa,micro,HN,1,2023-07-18
+M00278,Spa Mộc 278,beauty_spa,medium,HN,10,2023-12-12
+M00279,Nail Mộc 279,beauty_spa,medium,HCM,15,2024-06-25
+M00280,Nhà Hàng Sài Gòn 280,fnb_restaurant,micro,DN,1,2024-01-12
+M00281,Tiệm Trà Phúc 281,fnb_cafe_tea,small,HCM,2,2023-04-30
+M00282,Minimart Nắng 282,retail_convenience,micro,HN,1,2025-01-29
+M00283,Cafe Xanh 283,fnb_cafe_tea,micro,OTHER,1,2024-11-27
+M00284,Thời Trang Kem 284,fashion,micro,HN,1,2025-01-17
+M00285,Minimart An 285,retail_convenience,chain,HCM,103,2024-06-11
+M00286,Tạp Hóa Mộc 286,retail_convenience,small,HCM,1,2024-01-09
+M00287,Bếp Xanh 287,fnb_restaurant,small,HCM,2,2025-02-13
+M00288,Trà Sữa Nhà 288,fnb_cafe_tea,small,HCM,1,2023-11-05
+M00289,Nhà Hàng Xanh 289,fnb_restaurant,small,OTHER,1,2025-04-16
+M00290,Shop Mộc 290,fashion,micro,HN,1,2023-04-14
+M00291,Tạp Hóa Cam 291,retail_convenience,medium,DN,13,2024-09-14
+M00292,Minimart Mộc 292,retail_convenience,chain,HCM,27,2023-10-19
+M00293,Cửa Hàng Kem 293,retail_convenience,small,HCM,3,2024-12-22
+M00294,Nail Lam 294,beauty_spa,small,OTHER,3,2023-12-09
+M00295,Nail Lam 295,beauty_spa,small,HCM,1,2023-07-15
+M00296,Tiệm Trà Hồng 296,fnb_cafe_tea,micro,HN,1,2024-06-03
+M00297,Nhà Hàng Mây 297,fnb_restaurant,small,HN,2,2025-04-14
+M00298,Beauty Sen 298,beauty_spa,small,HN,1,2025-05-22
+M00299,Tạp Hóa Bống 299,retail_convenience,small,HN,2,2023-10-16
+M00300,Nail Gió 300,beauty_spa,small,HCM,1,2024-03-26
+M00301,Thời Trang Xanh 301,fashion,small,HN,3,2024-11-10
+M00302,Tạp Hóa Cam 302,retail_convenience,medium,HN,15,2023-04-05
+M00303,Boutique Cam 303,fashion,micro,HCM,1,2023-04-04
+M00304,Beauty Mộc 304,beauty_spa,small,HCM,3,2024-09-04
+M00305,Nail Hạ 305,beauty_spa,micro,OTHER,1,2024-10-31
+M00306,Nhà Hàng Lam 306,fnb_restaurant,small,DN,1,2025-04-22
+M00307,Cơm Hạ 307,fnb_restaurant,medium,HN,4,2023-09-01
+M00308,Shop Phúc 308,fashion,medium,HN,9,2023-08-05
+M00309,Beauty Hồng 309,beauty_spa,chain,HCM,188,2024-06-18
+M00310,Beauty Phúc 310,beauty_spa,small,DN,1,2024-03-30
+M00311,Minimart Cam 311,retail_convenience,small,HN,3,2024-01-18
+M00312,Nail Phúc 312,beauty_spa,small,DN,1,2023-07-19
+M00313,Beauty Sài Gòn 313,beauty_spa,micro,OTHER,1,2023-03-01
+M00314,Coffee Lam 314,fnb_cafe_tea,small,HN,2,2023-05-28
+M00315,Thời Trang Đồng 315,fashion,small,HCM,2,2024-06-07
+M00316,Cửa Hàng Xanh 316,retail_convenience,small,HCM,2,2023-06-19
+M00317,Minimart Gió 317,retail_convenience,micro,HCM,1,2025-05-02
+M00318,Cơm Nhà 318,fnb_restaurant,chain,HN,30,2025-06-10
+M00319,Nail Mây 319,beauty_spa,small,HCM,2,2023-02-02
+M00320,Bếp Lam 320,fnb_restaurant,chain,HCM,193,2023-07-03
+M00321,Boutique Kem 321,fashion,micro,HCM,1,2023-10-07
+M00322,Beauty Phúc 322,beauty_spa,medium,HCM,4,2025-01-21
+M00323,Spa An 323,beauty_spa,small,HN,3,2024-09-29
+M00324,Cơm An 324,fnb_restaurant,small,OTHER,1,2023-10-07
+M00325,Shop Xanh 325,fashion,micro,HCM,1,2025-05-17
+M00326,Thời Trang Gió 326,fashion,medium,OTHER,13,2024-07-11
+M00327,Nail Phúc 327,beauty_spa,chain,DN,71,2024-05-06
+M00328,Bếp Xanh 328,fnb_restaurant,medium,HN,15,2024-11-18
+M00329,Cửa Hàng Hạ 329,retail_convenience,small,HCM,1,2023-12-19
+M00330,Cafe Nắng 330,fnb_cafe_tea,micro,HCM,1,2024-12-02
+M00331,Tiệm Trà An 331,fnb_cafe_tea,small,HCM,1,2025-02-13
+M00332,Cơm Xanh 332,fnb_restaurant,chain,HN,138,2025-04-22
+M00333,Beauty Nắng 333,beauty_spa,micro,HCM,1,2023-02-14
+M00334,Spa Phúc 334,beauty_spa,micro,OTHER,1,2024-05-26
+M00335,Bếp Đồng 335,fnb_restaurant,small,DN,1,2025-02-15
+M00336,Boutique Cam 336,fashion,medium,HCM,5,2023-03-23
+M00337,Tạp Hóa Bống 337,retail_convenience,small,HCM,3,2023-10-21
+M00338,Boutique Xanh 338,fashion,small,HCM,1,2024-08-10
+M00339,Coffee Đồng 339,fnb_cafe_tea,small,HN,1,2025-03-23
+M00340,Tiệm Trà Xanh 340,fnb_cafe_tea,chain,HCM,124,2024-03-23
+M00341,Minimart Kem 341,retail_convenience,small,OTHER,2,2023-03-31
+M00342,Cửa Hàng Mây 342,retail_convenience,small,HCM,3,2024-06-17
+M00343,Quán Bống 343,fnb_restaurant,small,OTHER,1,2023-01-16
+M00344,Tạp Hóa Lam 344,retail_convenience,medium,HCM,13,2025-01-09
+M00345,Boutique Kem 345,fashion,medium,HN,9,2023-06-23
+M00346,Spa Hạ 346,beauty_spa,small,HN,3,2024-08-27
+M00347,Beauty Nắng 347,beauty_spa,small,DN,2,2023-11-29
+M00348,Minimart Lam 348,retail_convenience,medium,HCM,11,2024-11-01
+M00349,Quán Hạ 349,fnb_restaurant,micro,HN,1,2024-07-18
+M00350,Cơm Nắng 350,fnb_restaurant,micro,OTHER,1,2023-04-10
+M00351,Spa Mây 351,beauty_spa,micro,HN,1,2023-09-20
+M00352,Tiệm Trà Xanh 352,fnb_cafe_tea,medium,HCM,12,2024-11-07
+M00353,Cơm Phúc 353,fnb_restaurant,small,HCM,1,2023-10-05
+M00354,Quán Đồng 354,fnb_restaurant,small,HCM,3,2024-01-16
+M00355,Minimart Sen 355,retail_convenience,medium,DN,6,2024-02-08
+M00356,Cửa Hàng Hạ 356,retail_convenience,micro,HCM,1,2023-11-21
+M00357,Nhà Hàng Cúc 357,fnb_restaurant,small,DN,1,2023-06-07
+M00358,Nhà Hàng Phúc 358,fnb_restaurant,micro,HCM,1,2024-09-22
+M00359,Cơm Nhà 359,fnb_restaurant,small,DN,1,2025-04-17
+M00360,Nhà Hàng Mộc 360,fnb_restaurant,small,OTHER,3,2024-02-29
+M00361,Thời Trang Kem 361,fashion,medium,DN,8,2024-02-19
+M00362,Shop Nắng 362,fashion,micro,HN,1,2024-03-05
+M00363,Minimart Sen 363,retail_convenience,small,DN,2,2025-06-09
+M00364,Cafe Đồng 364,fnb_cafe_tea,micro,DN,1,2024-11-24
+M00365,Spa Kem 365,beauty_spa,medium,HCM,5,2023-12-28
+M00366,Shop Bống 366,fashion,small,HCM,3,2025-06-14
+M00367,Tạp Hóa Xanh 367,retail_convenience,micro,HCM,1,2024-11-03
+M00368,Tiệm Trà Mây 368,fnb_cafe_tea,chain,DN,16,2024-09-05
+M00369,Shop Nhà 369,fashion,micro,HCM,1,2024-12-31
+M00370,Beauty Sài Gòn 370,beauty_spa,micro,DN,1,2024-09-01
+M00371,Tạp Hóa Hạ 371,retail_convenience,micro,HCM,1,2025-05-18
+M00372,Trà Sữa Cúc 372,fnb_cafe_tea,small,DN,1,2024-07-01
+M00373,Thời Trang Hồng 373,fashion,small,HCM,3,2023-01-04
+M00374,Minimart Hồng 374,retail_convenience,chain,HCM,23,2025-03-18
+M00375,Cửa Hàng An 375,retail_convenience,medium,HCM,8,2024-11-03
+M00376,Trà Sữa Xanh 376,fnb_cafe_tea,micro,HCM,1,2023-06-25
+M00377,Minimart Gió 377,retail_convenience,medium,HN,11,2023-05-01
+M00378,Nail Mây 378,beauty_spa,small,OTHER,1,2023-08-10
+M00379,Beauty Cam 379,beauty_spa,medium,HN,5,2023-04-28
+M00380,Nhà Hàng Lam 380,fnb_restaurant,micro,HCM,1,2023-06-23
+M00381,Boutique Đồng 381,fashion,chain,HCM,127,2023-09-04
+M00382,Trà Sữa Mộc 382,fnb_cafe_tea,micro,HCM,1,2025-04-29
+M00383,Spa Bống 383,beauty_spa,medium,HCM,8,2023-03-18
+M00384,Trà Sữa Đồng 384,fnb_cafe_tea,small,HCM,2,2025-04-05
+M00385,Thời Trang An 385,fashion,medium,HCM,6,2025-02-11
+M00386,Spa Bống 386,beauty_spa,micro,DN,1,2024-06-26
+M00387,Cafe Kem 387,fnb_cafe_tea,medium,HN,15,2024-02-02
+M00388,Tiệm Trà Cam 388,fnb_cafe_tea,small,DN,3,2023-05-26
+M00389,Boutique Phúc 389,fashion,micro,HCM,1,2023-10-05
+M00390,Minimart Nắng 390,retail_convenience,small,HCM,3,2024-12-09
+M00391,Beauty Sen 391,beauty_spa,micro,HN,1,2024-10-24
+M00392,Bếp Hạ 392,fnb_restaurant,micro,OTHER,1,2024-12-16
+M00393,Coffee Phúc 393,fnb_cafe_tea,chain,HCM,198,2023-11-16
+M00394,Shop Cam 394,fashion,small,HCM,2,2024-01-07
+M00395,Thời Trang Gió 395,fashion,micro,HCM,1,2024-12-10
+M00396,Thời Trang Đồng 396,fashion,medium,DN,7,2023-07-06
+M00397,Nhà Hàng Bống 397,fnb_restaurant,small,DN,3,2023-01-23
+M00398,Tạp Hóa Sài Gòn 398,retail_convenience,medium,HN,10,2024-03-02
+M00399,Tiệm Trà Hồng 399,fnb_cafe_tea,micro,HCM,1,2025-01-27
+M00400,Cơm Mộc 400,fnb_restaurant,chain,HN,115,2023-08-20
