@@ -1,4 +1,4 @@
-"""Agent loop: Claude Messages API (streaming, manual tool loop) over the kit tools.
+"""Agent loop: streaming manual tool loop over the kit tools, on Claude or OpenAI (app/llm.py).
 
 run_turn() is a generator of UI events (dicts) for one user message:
   {"type": "text", "text": "..."}                         streamed reply text
@@ -13,25 +13,21 @@ History and state are saved only when the turn completes, so a failed turn can b
 
 import json
 import logging
-import os
 import threading
 import time
 from collections.abc import Iterator
-from dataclasses import dataclass
 from typing import Any
 
-import anthropic
-
 from app import kit
+from app.llm import AgentConfig, RetryTurn, make_backend
 from app.store import Store
 from app.tools import ToolError, ToolRunner, tool_definitions
+
+__all__ = ["Agent", "AgentConfig", "public_state", "summarize"]
 
 log = logging.getLogger(__name__)
 
 MAX_TOOL_ROUNDS = 10
-MAX_TOKENS = 32000
-PING_EVERY_SECONDS = 5.0
-FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
 APP_INSTRUCTIONS = """
 
@@ -47,21 +43,6 @@ APP_INSTRUCTIONS = """
   duyệt được.
 - Tin nhắn có tiền tố "[UI]" là thao tác người dùng bấm trên giao diện (chọn tệp, áp dụng đề xuất, ...).
 """
-
-
-@dataclass(frozen=True)
-class AgentConfig:
-    model: str
-    effort: str
-    use_fallbacks: bool
-
-    @classmethod
-    def from_env(cls) -> AgentConfig:
-        return cls(
-            model=os.environ.get("ANTHROPIC_MODEL", "claude-opus-5-5"),
-            effort=os.environ.get("ANTHROPIC_EFFORT", "medium"),
-            use_fallbacks=os.environ.get("ANTHROPIC_FALLBACKS", "true").lower() != "false",
-        )
 
 
 def public_state(store: Store, state: dict[str, Any]) -> dict[str, Any]:
@@ -116,38 +97,15 @@ class Agent:
     def __init__(self, store: Store, client: Any | None = None, config: AgentConfig | None = None):
         self.store = store
         self.config = config or AgentConfig.from_env()
-        self._client = client
-        self.system = kit.system_prompt() + APP_INSTRUCTIONS
-        self.tools = tool_definitions()
+        self.backend = make_backend(
+            self.config, kit.system_prompt() + APP_INSTRUCTIONS, tool_definitions(), client
+        )
         self._locks: dict[str, threading.Lock] = {}
         self._locks_guard = threading.Lock()
-
-    @property
-    def client(self) -> Any:
-        if self._client is None:
-            self._client = anthropic.Anthropic()
-        return self._client
 
     def lock_for(self, cid: str) -> threading.Lock:
         with self._locks_guard:
             return self._locks.setdefault(cid, threading.Lock())
-
-    def _request(self, messages: list[dict[str, Any]]) -> dict[str, Any]:
-        params: dict[str, Any] = {
-            "model": self.config.model,
-            "max_tokens": MAX_TOKENS,
-            "system": [
-                {"type": "text", "text": self.system, "cache_control": {"type": "ephemeral"}}
-            ],
-            "tools": self.tools,
-            "messages": messages,
-            "cache_control": {"type": "ephemeral"},
-            "output_config": {"effort": self.config.effort},
-        }
-        if self.config.use_fallbacks:
-            params["betas"] = [FALLBACK_BETA]
-            params["fallbacks"] = "default"
-        return params
 
     def run_turn(self, cid: str, text: str) -> Iterator[dict[str, Any]]:
         lock = self.lock_for(cid)
@@ -167,132 +125,79 @@ class Agent:
             yield {"type": "done"}
             return
         history, state = loaded
-        messages = [*history, {"role": "user", "content": [{"type": "text", "text": text}]}]
+        backend = self.backend
+        messages = [*history, backend.user_message(text)]
         runner = ToolRunner(self.store, cid, state)
 
         for _ in range(MAX_TOOL_ROUNDS):
-            response = None
             try:
                 yield {"type": "status", "status": "thinking"}
-                yield from self._stream(messages, sink := {})
-                response = sink["message"]
-            except ValueError:
-                # Tool input JSON the SDK could not parse at all (eager input streaming): retry the turn.
-                log.warning("unparseable tool input, retrying model turn")
+                yield from backend.stream(messages, sink := {})
+                turn = sink["turn"]
+            except RetryTurn:
+                log.warning("unusable model output, retrying model turn")
                 continue
-            except anthropic.AuthenticationError:
-                yield {
-                    "type": "error",
-                    "message": "API key Claude không hợp lệ (ANTHROPIC_API_KEY).",
-                }
-                break
-            except anthropic.RateLimitError:
-                yield {
-                    "type": "error",
-                    "message": "Claude API đang giới hạn tốc độ, thử lại sau ít phút.",
-                }
-                break
-            except anthropic.APIStatusError as e:
-                log.error("Claude API error %s: %s", e.status_code, e.message)
-                yield {"type": "error", "message": f"Claude API lỗi {e.status_code}."}
-                break
-            except anthropic.APIConnectionError:
-                yield {"type": "error", "message": "Không kết nối được Claude API."}
-                break
-            except anthropic.AnthropicError as e:
-                log.error("Claude client error: %s", e)
-                yield {"type": "error", "message": "Lỗi khi gọi Claude API."}
-                break
-            except TypeError as e:
-                # The SDK raises TypeError when no credentials resolve (no ANTHROPIC_API_KEY etc.).
-                if "authentication" not in str(e):
+            except Exception as e:
+                message = backend.error_message(e)
+                if message is None:
                     raise
-                log.error("Claude API credentials missing")
-                yield {"type": "error", "message": "Chưa cấu hình Claude API (ANTHROPIC_API_KEY)."}
+                yield {"type": "error", "message": message}
                 break
 
-            content = [block.to_dict(mode="json") for block in response.content]
-            messages.append({"role": "assistant", "content": content})
-            tool_uses = [b for b in response.content if b.type == "tool_use"]
-
-            if response.stop_reason == "refusal":
-                yield {"type": "error", "message": "Claude từ chối yêu cầu này."}
+            if turn.stop == "refusal":
+                yield {"type": "error", "message": "Model từ chối yêu cầu này."}
                 break
-            if response.stop_reason == "max_tokens" and tool_uses:
+            if turn.stop == "max_tokens" and turn.tool_calls:
                 yield {
                     "type": "error",
                     "message": "Câu trả lời quá dài, bị cắt giữa chừng. Thử lại.",
                 }
                 break
-            if not tool_uses:
+            messages.extend(turn.messages)
+            if not turn.tool_calls:
                 self.store.save_conversation(cid, messages, state)
                 break
 
             yield {"type": "status", "status": "tool"}
-            results = []
-            for block in tool_uses:
+            results: list[tuple[str, str, bool]] = []
+            for call in turn.tool_calls:
                 yield {
                     "type": "tool_start",
-                    "id": block.id,
-                    "name": block.name,
-                    "input": block.input,
+                    "id": call.id,
+                    "name": call.name,
+                    "input": call.input,
                 }
                 start = time.perf_counter()
                 try:
-                    out = runner.run(block.name, block.input)
+                    if call.input_error:
+                        raise ToolError(call.input_error)
+                    out = runner.run(call.name, call.input)
                     ms = int((time.perf_counter() - start) * 1000)
-                    results.append(
-                        {
-                            "type": "tool_result",
-                            "tool_use_id": block.id,
-                            "content": json.dumps(out, ensure_ascii=False),
-                        }
-                    )
+                    results.append((call.id, json.dumps(out, ensure_ascii=False), False))
                     yield {
                         "type": "tool_end",
-                        "id": block.id,
-                        "name": block.name,
+                        "id": call.id,
+                        "name": call.name,
                         "ok": True,
                         "duration_ms": ms,
-                        "summary": summarize(block.name, out),
+                        "summary": summarize(call.name, out),
                     }
                 except ToolError as e:
                     ms = int((time.perf_counter() - start) * 1000)
-                    results.append(
-                        {
-                            "type": "tool_result",
-                            "tool_use_id": block.id,
-                            "is_error": True,
-                            "content": str(e),
-                        }
-                    )
+                    results.append((call.id, str(e), True))
                     yield {
                         "type": "tool_end",
-                        "id": block.id,
-                        "name": block.name,
+                        "id": call.id,
+                        "name": call.name,
                         "ok": False,
                         "duration_ms": ms,
                         "summary": "lỗi",
                         "error": str(e),
                     }
-            messages.append({"role": "user", "content": results})
+            messages.extend(backend.tool_results(results))
             yield {"type": "state", "state": public_state(self.store, state)}
         else:
             yield {"type": "error", "message": "Agent gọi tool quá nhiều vòng, dừng lại."}
 
         yield {"type": "state", "state": public_state(self.store, state)}
         yield {"type": "done"}
-
-    def _stream(
-        self, messages: list[dict[str, Any]], sink: dict[str, Any]
-    ) -> Iterator[dict[str, Any]]:
-        last = time.monotonic()
-        with self.client.beta.messages.stream(**self._request(messages)) as stream:
-            for event in stream:
-                if event.type == "text":
-                    yield {"type": "text", "text": event.text}
-                    last = time.monotonic()
-                elif time.monotonic() - last > PING_EVERY_SECONDS:
-                    yield {"type": "ping"}
-                    last = time.monotonic()
-            sink["message"] = stream.get_final_message()

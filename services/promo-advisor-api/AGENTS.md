@@ -16,12 +16,16 @@ Python FastAPI service. App factory in `app/main.py`, tests in `tests/`. Listens
   incl. the district aggregate). Update it by copying a new kit drop over it; `tests/test_kit.py` runs the
   kit's own test scripts. Never hardcode its thresholds in `app/`.
 - `app/kit.py` wraps the scripts; `app/tools.py` exposes the five tools of `kit/promo-advisor/tool_contract.json`
-  with pydantic-validated input and per-conversation state; `app/agent.py` runs the Claude tool loop
+  with pydantic-validated input and per-conversation state; `app/agent.py` runs the tool loop
   (system prompt = kit SKILL.md + sub-skills) and streams NDJSON events to the web.
+- `app/llm.py` holds the LLM backends (`LLM_PROVIDER=anthropic|openai`): wire format, streaming and error
+  messages per provider (OpenAI uses the Responses API, stateless with encrypted reasoning items in history).
+  History is stored in the provider's format, so switching provider needs a new conversation.
 - Numbers come only from tools. Drafts are written to SQLite (`DATA_DIR`) as `pending_approval`; only the
   human-only `POST /api/v1/drafts/{id}/approve|reject` endpoints change that, never a tool.
-- Env: `ANTHROPIC_API_KEY` (required for chat), optional `ANTHROPIC_MODEL` / `ANTHROPIC_EFFORT` /
-  `ANTHROPIC_FALLBACKS`, `DATA_DIR`. See `.env.example`.
+- Env: `LLM_PROVIDER` (default `anthropic`). Anthropic: `ANTHROPIC_API_KEY`, optional `ANTHROPIC_MODEL` /
+  `ANTHROPIC_EFFORT` / `ANTHROPIC_FALLBACKS`. OpenAI: `OPENAI_API_KEY`, optional `OPENAI_MODEL` /
+  `OPENAI_REASONING_EFFORT`; `OPENAI_API=chat` + `OPENAI_BASE_URL` for Chat Completions servers (DeepSeek). Plus `DATA_DIR`. See `.env.example`.
 
 ## Commands
 

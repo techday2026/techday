@@ -161,7 +161,6 @@ def tool_definitions() -> list[dict[str, Any]]:
             "name": name,
             "description": desc,
             "input_schema": model.model_json_schema(),
-            "eager_input_streaming": True,
         }
         for name, desc, model in TOOL_SPECS
     ]
