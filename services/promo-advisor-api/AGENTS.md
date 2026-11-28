@@ -2,6 +2,14 @@
 
 Python FastAPI service. App factory in `app/main.py`, tests in `tests/`. Listens on `$PORT` (default 8000).
 
+## Auth
+
+- Single shared password from env `APP_PASSWORD` (required; the app refuses to start without it).
+  Optional `SESSION_SECRET` (>= 32 chars) signs the session cookie; see `.env.example`.
+- `POST /api/v1/auth/login` sets an HttpOnly cookie on path `/api`; `/api/v1/auth/session` checks it.
+- New API routes go on a router with `Depends(require_session)` (see `app/main.py`); only `/health`
+  and the auth endpoints are public.
+
 ## Commands
 
 - Setup: `make install` (creates `.venv`)
