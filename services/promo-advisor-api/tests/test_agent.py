@@ -590,3 +590,31 @@ def test_history_endpoints_and_draft_decision_note(http: tuple[TestClient, FakeC
     ]
     assert conv["transcript"][2]["text"] == f"Duyệt {draft['draft_id']}"
     assert client.get("/api/v1/conversations", params={"limit": 0}).status_code == 422
+
+
+def test_delete_conversation_keeps_its_drafts(
+    http: tuple[TestClient, FakeClient], store: Store
+) -> None:
+    client, _ = http
+    assert client.delete("/api/v1/conversations/x").status_code == 401
+    client.post("/api/v1/auth/login", json={"password": "test-password"})
+    cid = client.post("/api/v1/conversations").json()["id"]
+    res = client.post(f"/api/v1/conversations/{cid}/messages", json={"text": "chốt plan"})
+    draft = [json.loads(x) for x in res.text.splitlines() if x][-2]["state"]["draft"]
+
+    assert client.delete(f"/api/v1/conversations/{cid}").status_code == 204
+    assert client.get(f"/api/v1/conversations/{cid}").status_code == 404
+    assert client.get("/api/v1/conversations").json() == []
+    assert client.delete(f"/api/v1/conversations/{cid}").status_code == 404
+    assert client.get(f"/api/v1/drafts/{draft['draft_id']}").status_code == 200
+
+
+def test_delete_is_refused_while_a_turn_runs(store: Store, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(auth, "FAILED_LOGIN_DELAY_SECONDS", 0)
+    agent = Agent(store, client=FakeClient([]), config=CONFIG)
+    client = TestClient(create_app(store=store, agent=agent))
+    client.post("/api/v1/auth/login", json={"password": "test-password"})
+    cid = client.post("/api/v1/conversations").json()["id"]
+    with agent.lock_for(cid):
+        assert client.delete(f"/api/v1/conversations/{cid}").status_code == 409
+    assert client.delete(f"/api/v1/conversations/{cid}").status_code == 204

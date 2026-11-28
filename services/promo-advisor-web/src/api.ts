@@ -22,6 +22,13 @@ export async function getConversation(id: string): Promise<Conversation> {
   return json(await fetch(`${API}/conversations/${encodeURIComponent(id)}`, { credentials: 'same-origin' }))
 }
 
+export async function deleteConversation(id: string): Promise<void> {
+  const res = await fetch(`${API}/conversations/${encodeURIComponent(id)}`, { method: 'DELETE', credentials: 'same-origin' })
+  if (res.status === 401) throw new UnauthorizedError('not authenticated')
+  if (res.status === 404) return // already gone
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+}
+
 export async function listConversations(): Promise<ConversationSummary[]> {
   return json(await fetch(`${API}/conversations?limit=30`, { credentials: 'same-origin' }))
 }

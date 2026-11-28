@@ -1712,3 +1712,31 @@ button.secondary:not(:disabled):hover,
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
 }
+
+.history-row {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-1);
+}
+
+.history-row .history-item {
+  flex: 1;
+  min-width: 0;
+}
+
+.history-delete {
+  flex: none;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: none;
+  border-radius: 5px;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.history-delete:not(:disabled):hover {
+  background: #fdecea;
+  color: var(--danger);
+  transform: none;
+}

@@ -443,6 +443,9 @@ function Workspace({ onLogout, onSessionExpired }: Props) {
           currentId={conversationId}
           disabled={busy}
           onOpen={(id) => openConversation(id)}
+          onDeleted={(id) => {
+            if (id === conversationId) openConversation(null)
+          }}
           onSessionExpired={onSessionExpired}
         />
         <button type="button" className="secondary small" onClick={() => openConversation(null)}>

@@ -56,6 +56,7 @@ beforeEach(() => {
     const url = String(input)
     if (url.endsWith('/catalog')) return Promise.resolve(json(200, CATALOG))
     if (url.includes('/conversations?limit=')) return Promise.resolve(json(200, HISTORY))
+    if (url.endsWith('/conversations/old1') && init?.method === 'DELETE') return Promise.resolve(new Response(null, { status: 204 }))
     if (url.endsWith('/conversations/old1')) return Promise.resolve(json(200, OLD_CONVERSATION))
     if (url.endsWith('/conversations/gone')) return Promise.resolve(json(404, {}))
     if (url.endsWith('/api/v1/data'))
@@ -224,8 +225,26 @@ describe('Workspace', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Lịch sử' }))
     const list = within(await screen.findByRole('region', { name: 'Lịch sử phiên' }))
-    fireEvent.click(await list.findByRole('button', { name: /Tiệm bánh mì ở Q1/ }))
+    fireEvent.click(await list.findByRole('button', { name: /^Tiệm bánh mì ở Q1/ }))
     expect(await screen.findByText('Bản ROI: giảm 8.000đ cho đơn từ 96.000đ.')).toBeInTheDocument()
     expect(localStorage.getItem('promo-advisor:conversation')).toBe('old1')
+  })
+
+  it('deletes a conversation from the history and starts a new one when it was open', async () => {
+    localStorage.setItem('promo-advisor:conversation', 'old1')
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<Workspace onLogout={() => {}} onSessionExpired={() => {}} />)
+    await screen.findByText('Bản ROI: giảm 8.000đ cho đơn từ 96.000đ.')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lịch sử' }))
+    const list = within(await screen.findByRole('region', { name: 'Lịch sử phiên' }))
+    fireEvent.click(await list.findByRole('button', { name: 'Xoá phiên Tiệm bánh mì ở Q1' }))
+    expect(confirm).toHaveBeenCalled()
+    await vi.waitFor(() => expect(list.queryByRole('button', { name: /^Tiệm bánh mì ở Q1/ })).not.toBeInTheDocument())
+    expect(fetchMock.mock.calls.some(([u, i]) => String(u).endsWith('/conversations/old1') && i?.method === 'DELETE')).toBe(true)
+    // the open conversation was deleted: a new one replaces it
+    await vi.waitFor(() => expect(localStorage.getItem('promo-advisor:conversation')).toBe('c1'))
+    expect(screen.queryByText('Bản ROI: giảm 8.000đ cho đơn từ 96.000đ.')).not.toBeInTheDocument()
+    confirm.mockRestore()
   })
 })

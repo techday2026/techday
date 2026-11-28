@@ -123,6 +123,11 @@ class Store:
                 (json.dumps(transcript, ensure_ascii=False), title, now_iso(), cid),
             )
 
+    def delete_conversation(self, cid: str) -> bool:
+        """Removes the chat; its drafts stay as the record of what a human approved or rejected."""
+        with self._conn() as c:
+            return c.execute("DELETE FROM conversations WHERE id = ?", (cid,)).rowcount > 0
+
     def list_conversations(self, limit: int = 30) -> list[dict[str, Any]]:
         """Conversations with at least one turn, most recently used first."""
         with self._conn() as c:

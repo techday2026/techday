@@ -189,6 +189,13 @@ def create_app(store: Store | None = None, agent: Agent | None = None) -> FastAP
             transcript=store.load_transcript(cid) or [],
         )
 
+    @protected.delete("/conversations/{cid}", status_code=204)
+    def delete_conversation(cid: str) -> None:
+        if agent.lock_for(cid).locked():
+            raise HTTPException(status.HTTP_409_CONFLICT, "conversation is busy")
+        if not store.delete_conversation(cid):
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "conversation not found")
+
     @protected.post("/conversations/{cid}/messages")
     def post_message(cid: str, body: MessageRequest) -> StreamingResponse:
         if store.load_conversation(cid) is None:
