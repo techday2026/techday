@@ -48,6 +48,25 @@ export async function getDataTable(name: string, q: string, signal?: AbortSignal
   return json(res)
 }
 
+// Human-only: replace a dataset with a CSV file of the same columns (422 with the reason otherwise).
+export async function importDataTable(name: string, csv: string): Promise<DataInfo> {
+  const res = await fetch(`${API}/data/${encodeURIComponent(name)}/import`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'text/csv; charset=utf-8' },
+    body: csv,
+  })
+  if (res.status === 422 || res.status === 413) {
+    const body = (await res.json().catch(() => ({}))) as { detail?: unknown }
+    throw new ValidationError(typeof body.detail === 'string' ? body.detail : 'File không hợp lệ')
+  }
+  return json(res)
+}
+
+export async function resetDataTable(name: string): Promise<DataInfo> {
+  return json(await fetch(`${API}/data/${encodeURIComponent(name)}/reset`, { method: 'POST', credentials: 'same-origin' }))
+}
+
 export async function getDataCsv(name: string): Promise<string> {
   const res = await fetch(`${API}/data/${encodeURIComponent(name)}/csv`, { credentials: 'same-origin' })
   if (res.status === 401) throw new UnauthorizedError('not authenticated')

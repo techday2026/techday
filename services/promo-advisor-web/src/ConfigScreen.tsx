@@ -1,12 +1,22 @@
 // "Cấu hình" page (/config, internal): edit the agent's rules. Defaults come from the kit's
 // knowledge/*.yaml; saved changes are stored by the API (the kit files are never written) and apply
 // from the next run of a tool. Only numbers and on/off switches are editable; locked fields stay read-only.
-import { useEffect, useState } from 'react'
-import { UnauthorizedError, ValidationError, getCatalog, getKnowledgeConfig, updateKnowledgeConfig } from './api'
-import { OBJECTIVE_LABEL } from './format'
+import { useEffect, useRef, useState } from 'react'
+import {
+  UnauthorizedError,
+  ValidationError,
+  getCatalog,
+  getDataInfo,
+  getKnowledgeConfig,
+  importDataTable,
+  resetDataTable,
+  updateKnowledgeConfig,
+} from './api'
+import DataViewer from './DataViewer'
+import { OBJECTIVE_LABEL, num } from './format'
 import Link from './Link'
 import { ROUTES } from './router'
-import type { ConfigField, KnowledgeConfig, UiConfig } from './types'
+import type { ConfigField, DataInfo, DataTableInfo, KnowledgeConfig, UiConfig } from './types'
 
 type Props = { onLogout: () => void; onSessionExpired: () => void }
 
@@ -105,6 +115,129 @@ function FieldRow({ f, draft, setDraft, busy }: { f: ConfigField; draft: Draft; 
   )
 }
 
+const API_BASE = '/api/v1'
+
+function DataTab({ onSessionExpired }: { onSessionExpired: () => void }) {
+  const [info, setInfo] = useState<DataInfo | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [viewing, setViewing] = useState<string | null>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const target = useRef<DataTableInfo | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    getDataInfo()
+      .then((d) => !cancelled && setInfo(d))
+      .catch((err: unknown) => {
+        if (cancelled) return
+        if (err instanceof UnauthorizedError) onSessionExpired()
+        else setError('Không tải được danh sách bảng.')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [onSessionExpired])
+
+  async function run(name: string, fn: () => Promise<DataInfo>, done: string) {
+    setBusy(name)
+    setNotice(null)
+    setError(null)
+    try {
+      setInfo(await fn())
+      setNotice(done)
+    } catch (err) {
+      if (err instanceof UnauthorizedError) onSessionExpired()
+      else setError(err instanceof ValidationError ? err.message : 'Không thực hiện được. Thử lại.')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  function pick(t: DataTableInfo) {
+    target.current = t
+    fileRef.current?.click()
+  }
+
+  async function onFile(file: File | undefined) {
+    const t = target.current
+    if (fileRef.current) fileRef.current.value = ''
+    if (!file || !t) return
+    if (!window.confirm(`Thay toàn bộ ${num(t.rows)} dòng của bảng ${t.name} bằng file ${file.name}?`)) return
+    const text = await file.text()
+    await run(t.name, () => importDataTable(t.name, text), `Đã import ${file.name} vào ${t.name}.`)
+  }
+
+  function reset(t: DataTableInfo) {
+    if (!window.confirm(`Đưa bảng ${t.name} về dữ liệu gốc của kit?`)) return
+    void run(t.name, () => resetDataTable(t.name), `Đã khôi phục ${t.name} từ kit.`)
+  }
+
+  if (!info) return error ? <p className="error">{error}</p> : <p className="muted">Đang tải…</p>
+  return (
+    <>
+      {notice && (
+        <p className="note ok" role="status">
+          ✓ {notice}
+        </p>
+      )}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <input
+        ref={fileRef}
+        type="file"
+        accept=".csv,text/csv"
+        className="visually-hidden"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(e) => void onFile(e.target.files?.[0])}
+      />
+      <ul className="data-rows" aria-label="Bảng dữ liệu">
+        {info.tables.map((t) => (
+          <li key={t.name} className="data-row">
+            <div className="data-name">
+              <code>{t.name}</code>
+              <span className="muted-inline">
+                {num(t.rows)} dòng · {t.source === 'import' ? 'Import' : 'Kit'}
+                {t.loaded_at ? ` · ${new Date(t.loaded_at).toLocaleDateString('vi-VN')}` : ''}
+              </span>
+            </div>
+            <div className="used-by" aria-label="Dùng bởi">
+              {(t.used_by ?? []).map((u) => (
+                <span key={u} className="pill">
+                  {u}
+                </span>
+              ))}
+            </div>
+            <div className="data-actions" role="group" aria-label={`Bảng ${t.name}`}>
+              {t.source === 'import' && (
+                <button type="button" className="link" disabled={busy !== null} onClick={() => reset(t)}>
+                  Khôi phục từ kit
+                </button>
+              )}
+              <button type="button" className="secondary small" onClick={() => setViewing(t.name)}>
+                Xem
+              </button>
+              <a className="button-like" href={`${API_BASE}/data/${encodeURIComponent(t.name)}/csv`} download={`${t.name}.csv`}>
+                Tải CSV
+              </a>
+              <button type="button" className="secondary small" disabled={busy !== null} onClick={() => pick(t)}>
+                {busy === t.name ? 'Đang ghi…' : 'Import CSV'}
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p className="muted-inline">Import thay toàn bộ bảng; file phải có đúng các cột của bảng. Tool dùng dữ liệu mới từ lần chạy tiếp theo.</p>
+      {viewing && <DataViewer info={info} initial={viewing} onClose={() => setViewing(null)} />}
+    </>
+  )
+}
+
 export default function ConfigPage({ onLogout, onSessionExpired }: Props) {
   const [cfg, setCfg] = useState<UiConfig | null>(null)
   const [tab, setTab] = useState(0)
@@ -133,7 +266,10 @@ export default function ConfigPage({ onLogout, onSessionExpired }: Props) {
     }
   }, [onSessionExpired])
 
-  const historyTab = c ? c.tabs.length - 1 : 5
+  // The kit's tabs, plus "Dữ liệu" (the data tables the tools read) before the history.
+  const tabs = c ? [...c.tabs.slice(0, -1), 'Dữ liệu', c.tabs[c.tabs.length - 1]] : []
+  const dataTab = tabs.length - 2
+  const historyTab = tabs.length - 1
   const fields = data && tab < data.tabs.length ? data.tabs[tab].fields : []
   const byPath: Record<string, ConfigField> = Object.fromEntries((data?.tabs ?? []).flatMap((t) => t.fields).map((f) => [f.path, f]))
   // Only real changes are sent: an edit back to the current value is not one.
@@ -190,10 +326,6 @@ export default function ConfigPage({ onLogout, onSessionExpired }: Props) {
       <main className="config-main">
         <header className="config-head">
           <h1>Cấu hình</h1>
-          <p className="muted-inline">
-            {c?.intro}
-            {data ? ` · kit ${data.kit_version}` : ''}
-          </p>
         </header>
         {!data || !c ? (
           error ? (
@@ -206,7 +338,7 @@ export default function ConfigPage({ onLogout, onSessionExpired }: Props) {
         ) : (
           <div className="config-layout">
             <nav className="config-tabs" role="tablist" aria-label="Nhóm cấu hình" aria-orientation="vertical">
-              {c.tabs.map((t, i) => (
+              {tabs.map((t, i) => (
                 <button
                   key={t}
                   type="button"
@@ -224,8 +356,8 @@ export default function ConfigPage({ onLogout, onSessionExpired }: Props) {
                 </button>
               ))}
             </nav>
-            <section className="card config-pane" role="tabpanel" aria-label={c.tabs[tab]}>
-              <h2>{c.tabs[tab]}</h2>
+            <section className="card config-pane" role="tabpanel" aria-label={tabs[tab]}>
+              <h2>{tabs[tab]}</h2>
               {notice && (
                 <p className="note ok" role="status">
                   ✓ {notice}
@@ -236,7 +368,9 @@ export default function ConfigPage({ onLogout, onSessionExpired }: Props) {
                   {error}
                 </p>
               )}
-              {tab === historyTab ? (
+              {tab === dataTab ? (
+                <DataTab onSessionExpired={onSessionExpired} />
+              ) : tab === historyTab ? (
                 data.history.length === 0 ? (
                   <p className="muted">Chưa có thay đổi nào: đang dùng nguyên mặc định của kit.</p>
                 ) : (

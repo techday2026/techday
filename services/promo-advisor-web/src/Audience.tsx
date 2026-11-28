@@ -279,9 +279,11 @@ export default function Audience(props: Props) {
         (picking ? (
           <CustomPicker key={JSON.stringify(state.target.custom_dims ?? null)} {...props} />
         ) : (
-          <button type="button" className="link" onClick={() => setPicking(true)}>
-            {hasCustom ? 'Sửa đối tượng tự chọn' : `${cfg.copy.target_sets.custom.title}: chọn theo 6 tiêu chí`}
-          </button>
+          <p className="custom-toggle">
+            <button type="button" className="link" onClick={() => setPicking(true)}>
+              {hasCustom ? 'Sửa đối tượng tự chọn' : `${cfg.copy.target_sets.custom.title}: chọn theo 6 tiêu chí`}
+            </button>
+          </p>
         ))}
     </>
   )

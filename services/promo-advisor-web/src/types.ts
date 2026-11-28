@@ -399,7 +399,16 @@ export type Catalog = {
   ui?: UiConfig
 }
 
-export type DataInfo = { source: string; tables: { name: string; rows: number }[] }
+export type DataTableInfo = {
+  name: string
+  rows: number
+  columns?: string[]
+  loaded_at?: string | null
+  source?: string | null // "kit" | "import"
+  used_by?: string[] // tools / screens that read it
+}
+
+export type DataInfo = { source: string; tables: DataTableInfo[] }
 
 export type DataTable = { name: string; columns: string[]; rows: string[][]; total: number; matched: number }
 

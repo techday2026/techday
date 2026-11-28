@@ -12,6 +12,8 @@ import { targetRow, ui } from './workflow'
 
 type Step = 'offer' | 'audience' | 'review'
 
+const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
+
 type Props = {
   state: PanelState
   cfg: UiConfig
@@ -106,7 +108,7 @@ function OfferStep({ state, cfg, busy, onSend }: Pick<Props, 'state' | 'cfg' | '
         <b>Vì sao</b>
         <p>
           {why ? `Cách này ${why}. ` : ''}
-          {gpc != null ? `${fill(c.glossary.gmv_per_cost, { x: num(gpc * 1000) })}.` : ''}
+          {gpc != null ? `${capitalize(fill(c.glossary.gmv_per_cost, { x: num(gpc * 1000) }))}.` : ''}
         </p>
       </div>
       <div className="quick" role="group" aria-label="Chỉnh nhanh ưu đãi">
@@ -289,9 +291,11 @@ export default function OwnerPlan(props: Props) {
                   )}
                   {s.key === 'review' && <ReviewStep {...props} notes={notes} onAction={onAction} />}
                   {s.next_button && (
-                    <button type="button" className="secondary next" onClick={() => setOpen(c.steps[i + 1].key)}>
-                      {s.next_button}
-                    </button>
+                    <div className="step-next">
+                      <button type="button" className="secondary" onClick={() => setOpen(c.steps[i + 1].key)}>
+                        {s.next_button}
+                      </button>
+                    </div>
                   )}
                 </div>
               )}

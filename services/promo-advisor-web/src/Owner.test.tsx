@@ -431,4 +431,46 @@ describe('Cấu hình page', () => {
     fireEvent.click(screen.getByRole('tab', { name: /^Lịch sử thay đổi/ }))
     expect(within(screen.getByRole('tabpanel')).getByText('monitor.yaml:thresholds.pace_low')).toBeInTheDocument()
   })
+
+  it('lists the data tables with who reads them, and imports a CSV into one', async () => {
+    const DATA = {
+      source: 'postgres',
+      tables: [
+        { name: 'dim_merchant', rows: 400, columns: ['merchant_id'], loaded_at: '2026-11-28T08:00:00+00:00', source: 'kit', used_by: ['get_industry_benchmark', 'design_plan'] },
+        { name: 'merchant_location', rows: 400, columns: ['merchant_id'], loaded_at: '2026-11-28T08:00:00+00:00', source: 'kit', used_by: ['suggest_target'] },
+      ],
+    }
+    let imported: string | null = null
+    fetchMock.mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.endsWith('/data/merchant_location/import')) {
+        imported = String(init?.body)
+        if (imported.startsWith('bad')) return Promise.resolve(json(422, { detail: 'cột của file không khớp bảng merchant_location: thiếu cột city' }))
+        return Promise.resolve(json(200, { ...DATA, tables: [DATA.tables[0], { ...DATA.tables[1], rows: 1, source: 'import' }] }))
+      }
+      if (url.endsWith('/api/v1/data')) return Promise.resolve(json(200, DATA))
+      return Promise.resolve(url.endsWith('/config') ? json(200, CONFIG) : json(200, CATALOG))
+    })
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const { container } = render(<ConfigPage onLogout={() => {}} onSessionExpired={() => {}} />)
+    fireEvent.click(await screen.findByRole('tab', { name: /^Dữ liệu/ }))
+    const pane = within(screen.getByRole('tabpanel', { name: 'Dữ liệu' }))
+    const row = within(await pane.findByRole('group', { name: 'Bảng merchant_location' }))
+    expect(pane.getByText('suggest_target')).toBeInTheDocument()
+    expect(row.getByRole('link', { name: 'Tải CSV' })).toHaveAttribute('href', '/api/v1/data/merchant_location/csv')
+
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement
+    fireEvent.click(row.getByRole('button', { name: 'Import CSV' }))
+    fireEvent.change(input, { target: { files: [new File(['bad,header\n'], 'x.csv', { type: 'text/csv' })] } })
+    expect(await pane.findByText(/thiếu cột city/)).toBeInTheDocument()
+
+    fireEvent.click(row.getByRole('button', { name: 'Import CSV' }))
+    fireEvent.change(input, { target: { files: [new File(['merchant_id,city,district,location_source\nM1,HN,Cầu Giấy,declared\n'], 'loc.csv', { type: 'text/csv' })] } })
+    expect(await pane.findByText('✓ Đã import loc.csv vào merchant_location.')).toBeInTheDocument()
+    expect(imported).toContain('M1,HN,Cầu Giấy')
+    expect(within(pane.getByRole('group', { name: 'Bảng merchant_location' })).getByRole('button', { name: 'Khôi phục từ kit' })).toBeInTheDocument()
+    expect(confirm).toHaveBeenCalledTimes(2)
+    confirm.mockRestore()
+  })
+
 })
