@@ -1,0 +1,50 @@
+{
+  "objective": "acquisition_new_user",
+  "options": [
+    {
+      "option_id": "A",
+      "voucher_type": "fixed_amount",
+      "voucher_scope": "bill",
+      "effective_discount": 15000,
+      "vc_stock": 3333,
+      "expected_rr": 0.2,
+      "usage_limit_per_user": 1,
+      "eligibility": {
+        "include_buckets": [
+          "never",
+          "dormant"
+        ],
+        "exclude_buckets": [
+          "active",
+          "lapsed"
+        ]
+      },
+      "discount_amount": 15000,
+      "min_spend": 50000,
+      "duration_days": 21
+    },
+    {
+      "option_id": "B",
+      "voucher_type": "percent_with_cap",
+      "voucher_scope": "bill",
+      "effective_discount": 13500,
+      "vc_stock": 3367,
+      "expected_rr": 0.22,
+      "usage_limit_per_user": 1,
+      "eligibility": {
+        "include_buckets": [
+          "never",
+          "dormant"
+        ],
+        "exclude_buckets": [
+          "active",
+          "lapsed"
+        ]
+      },
+      "discount_pct": 0.25,
+      "cap_amount": 15000,
+      "min_spend": 50000,
+      "duration_days": 21
+    }
+  ]
+}

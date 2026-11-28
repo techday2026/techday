@@ -1,0 +1,8 @@
+# =====================================================================
+# v3.2 – Bật/tắt các bước của luồng (màn hình Cấu hình sửa ở đây)
+# =====================================================================
+version: 0.1
+confirm_industry: true              # ngành chưa có trong benchmark -> bắt buộc người xác nhận (false: tự dùng gợi ý đầu)
+allow_custom_audience: true         # cho chủ quán tự chọn đối tượng (6 tiêu chí)
+require_replay_before_submit: false # bắt buộc chạy thử 7 ngày trước khi gửi duyệt
+agent_can_approve: false            # KHOÁ: agent không bao giờ tự duyệt

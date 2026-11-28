@@ -1,0 +1,29 @@
+objective: push_new_product
+label: "Đẩy sản phẩm mới"
+aliases: ["sản phẩm mới", "món mới", "ra mắt", "launch", "new product"]
+kpi: trial_count                       # số lượt redeem trên sản phẩm
+required_inputs: [industry, scale, budget, product_name, product_price]   # product_* bắt buộc có điều kiện
+recommended_inputs: [product_margin_pct, product_usp, launch_date]
+voucher_rules:
+  scope: product
+  types: [percent_with_cap, fixed_amount]
+  discount_base: product_price
+  min_spend: {note: "không đặt min spend; điều kiện là mua sản phẩm"}
+  effective_discount_pct: [0.15, 0.40]  # tính trên giá sản phẩm, cho phép sâu hơn để kích thử
+  usage_limit_per_user: 1
+  duration_days: [14, 30]
+eligibility:
+  target_mode: all                     # all | existing_first
+  include_buckets: [active, lapsed, dormant, never]
+  exclude_buckets: []
+scoring_weights: {fit: 0.25, expected_rr: 0.35, reach: 0.10, cost_efficiency: 0.10, budget_fit: 0.05, risk: 0.15}
+passthrough_to_brief: [product_usp, launch_date]   # không dùng để tính, chỉ chuyển cho bước Brief
+warnings:
+  - when: "effective_discount > product_price * product_margin_pct"
+    message: "Mức giảm vượt margin sản phẩm"
+  - when: "product_margin_pct is missing"
+    message: "Thiếu margin sản phẩm → dùng margin ngành, confidence thấp"
+  - when: "benchmark sample (product scope) < benchmark_min_sample"
+    message: "Ít campaign theo sản phẩm → benchmark lấy từ campaign bill-level cùng ngành"
+  - when: "product_usp is missing"
+    message: "Nên bổ sung USP để Brief viết thông điệp"

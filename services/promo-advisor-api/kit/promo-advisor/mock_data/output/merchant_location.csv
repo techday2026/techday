@@ -1,0 +1,401 @@
+merchant_id,city,district,location_source
+M00001,Hà Nội,Hai Bà Trưng,mock
+M00002,Đà Nẵng,Hải Châu,mock
+M00003,Hà Nội,Hà Đông,mock
+M00004,Hà Nội,Hà Đông,mock
+M00005,Hồ Chí Minh,Quận 2,mock
+M00006,Hồ Chí Minh,Bình Chánh,mock
+M00007,Hà Nội,Sóc Sơn,mock
+M00008,Hà Nội,Nam Từ Liêm,mock
+M00009,Hồ Chí Minh,Tân Bình,mock
+M00010,Hà Nội,Nam Từ Liêm,mock
+M00011,Hồ Chí Minh,Thủ Đức,mock
+M00012,Hồ Chí Minh,Bình Tân,mock
+M00013,Đà Nẵng,Hải Châu,mock
+M00014,Hồ Chí Minh,Thủ Đức,mock
+M00015,Hà Nội,Thanh Trì,mock
+M00016,Hồ Chí Minh,Quận 12,mock
+M00017,Hồ Chí Minh,Thủ Đức,mock
+M00018,Hà Nội,Thanh Xuân,mock
+M00019,Hồ Chí Minh,Hóc Môn,mock
+M00020,Hà Nội,Nam Từ Liêm,mock
+M00021,Hồ Chí Minh,Hóc Môn,mock
+M00022,Hồ Chí Minh,Quận 1,mock
+M00023,Hồ Chí Minh,Quận 7,mock
+M00024,Khánh Hòa,Nha Trang,mock
+M00025,Hồ Chí Minh,Quận 6,mock
+M00026,Hồ Chí Minh,Quận 9,mock
+M00027,Đà Nẵng,Hải Châu,mock
+M00028,Hà Nội,Nam Từ Liêm,mock
+M00029,Hà Nội,Tây Hồ,mock
+M00030,Hà Nội,Hai Bà Trưng,mock
+M00031,Hồ Chí Minh,Hóc Môn,mock
+M00032,Đà Nẵng,Cẩm Lệ,mock
+M00033,Khánh Hòa,Nha Trang,mock
+M00034,Hà Nội,Quốc Oai,mock
+M00035,Khánh Hòa,Nha Trang,mock
+M00036,Hà Nội,Thanh Xuân,mock
+M00037,Đà Nẵng,Cẩm Lệ,mock
+M00038,Hà Nội,Hai Bà Trưng,mock
+M00039,Hồ Chí Minh,Quận 3,mock
+M00040,Hồ Chí Minh,Quận 12,mock
+M00041,Hồ Chí Minh,Quận 1,mock
+M00042,Khánh Hòa,Nha Trang,mock
+M00043,Hà Nội,Hà Đông,mock
+M00044,Hồ Chí Minh,Quận 9,mock
+M00045,Đà Nẵng,Hải Châu,mock
+M00046,Khánh Hòa,Nha Trang,mock
+M00047,Khánh Hòa,Nha Trang,mock
+M00048,Hồ Chí Minh,Quận 9,mock
+M00049,Hà Nội,Hai Bà Trưng,mock
+M00050,Đà Nẵng,Liên Chiểu,mock
+M00051,Khánh Hòa,Nha Trang,mock
+M00052,Hà Nội,Cầu Giấy,mock
+M00053,Hồ Chí Minh,Quận 9,mock
+M00054,Hồ Chí Minh,Quận 5,mock
+M00055,Khánh Hòa,Nha Trang,mock
+M00056,Hồ Chí Minh,Tân Phú,mock
+M00057,Hà Nội,Cầu Giấy,mock
+M00058,Hồ Chí Minh,Quận 1,mock
+M00059,Hà Nội,Cầu Giấy,mock
+M00060,Hồ Chí Minh,Quận 7,mock
+M00061,Đà Nẵng,Hòa Vang,mock
+M00062,Hồ Chí Minh,Tân Phú,mock
+M00063,Hồ Chí Minh,Quận 12,mock
+M00064,Hà Nội,Thanh Trì,mock
+M00065,Khánh Hòa,Ninh Hòa,mock
+M00066,Hồ Chí Minh,Quận 8,mock
+M00067,Hồ Chí Minh,Thủ Đức,mock
+M00068,Hồ Chí Minh,Bình Thạnh,mock
+M00069,Khánh Hòa,Nha Trang,mock
+M00070,Hà Nội,Hà Đông,mock
+M00071,Hà Nội,Cầu Giấy,mock
+M00072,Hà Nội,Thường Tín,mock
+M00073,Hồ Chí Minh,Quận 3,mock
+M00074,Hồ Chí Minh,Quận 9,mock
+M00075,Hà Nội,Thanh Trì,mock
+M00076,Hà Nội,Đống Đa,mock
+M00077,Hà Nội,Hoàn Kiếm,mock
+M00078,Hồ Chí Minh,Tân Bình,mock
+M00079,Khánh Hòa,Nha Trang,mock
+M00080,Hà Nội,Hà Đông,mock
+M00081,Hà Nội,Thanh Xuân,mock
+M00082,Hà Nội,Hà Đông,mock
+M00083,Đà Nẵng,Thanh Khê,mock
+M00084,Hồ Chí Minh,Phú Nhuận,mock
+M00085,Đà Nẵng,Liên Chiểu,mock
+M00086,Đà Nẵng,Hải Châu,mock
+M00087,Hồ Chí Minh,Cần Giờ,mock
+M00088,Hà Nội,Bắc Từ Liêm,mock
+M00089,Hà Nội,Nam Từ Liêm,mock
+M00090,Hồ Chí Minh,Bình Thạnh,mock
+M00091,Hà Nội,Cầu Giấy,mock
+M00092,Hồ Chí Minh,Tân Phú,mock
+M00093,Khánh Hòa,Cam Ranh,mock
+M00094,Hồ Chí Minh,Tân Bình,mock
+M00095,Hà Nội,Nam Từ Liêm,mock
+M00096,Hồ Chí Minh,Quận 7,mock
+M00097,Hồ Chí Minh,Quận 11,mock
+M00098,Hồ Chí Minh,Bình Tân,mock
+M00099,Đà Nẵng,Hòa Vang,mock
+M00100,Đà Nẵng,Sơn Trà,mock
+M00101,Hồ Chí Minh,Bình Thạnh,mock
+M00102,Khánh Hòa,Nha Trang,mock
+M00103,Hồ Chí Minh,Bình Chánh,mock
+M00104,Hà Nội,Bắc Từ Liêm,mock
+M00105,Hồ Chí Minh,Quận 9,mock
+M00106,Đà Nẵng,Ngũ Hành Sơn,mock
+M00107,Khánh Hòa,Nha Trang,mock
+M00108,Khánh Hòa,Nha Trang,mock
+M00109,Hà Nội,Đống Đa,mock
+M00110,Hồ Chí Minh,Quận 6,mock
+M00111,Hồ Chí Minh,Quận 3,mock
+M00112,Hồ Chí Minh,Quận 9,mock
+M00113,Hà Nội,Bắc Từ Liêm,mock
+M00114,Hồ Chí Minh,Thủ Đức,mock
+M00115,Hà Nội,Hoàn Kiếm,mock
+M00116,Khánh Hòa,Ninh Hòa,mock
+M00117,Hồ Chí Minh,Quận 9,mock
+M00118,Đà Nẵng,Ngũ Hành Sơn,mock
+M00119,Hồ Chí Minh,Tân Phú,mock
+M00120,Đà Nẵng,Hải Châu,mock
+M00121,Hà Nội,Đông Anh,mock
+M00122,Đà Nẵng,Thanh Khê,mock
+M00123,Hồ Chí Minh,Quận 8,mock
+M00124,Hồ Chí Minh,Bình Tân,mock
+M00125,Hà Nội,Nam Từ Liêm,mock
+M00126,Hồ Chí Minh,Quận 9,mock
+M00127,Hà Nội,Nam Từ Liêm,mock
+M00128,Hồ Chí Minh,Quận 5,mock
+M00129,Hà Nội,Thạch Thất,mock
+M00130,Đà Nẵng,Cẩm Lệ,mock
+M00131,Đà Nẵng,Liên Chiểu,mock
+M00132,Đà Nẵng,Hải Châu,mock
+M00133,Hà Nội,Thạch Thất,mock
+M00134,Hà Nội,Thường Tín,mock
+M00135,Khánh Hòa,Nha Trang,mock
+M00136,Hồ Chí Minh,Bình Tân,mock
+M00137,Hồ Chí Minh,Bình Thạnh,mock
+M00138,Hà Nội,Gia Lâm,mock
+M00139,Đà Nẵng,Cẩm Lệ,mock
+M00140,Đà Nẵng,Hải Châu,mock
+M00141,Hà Nội,Bắc Từ Liêm,mock
+M00142,Hồ Chí Minh,Quận 12,mock
+M00143,Hồ Chí Minh,Quận 9,mock
+M00144,Hà Nội,Thạch Thất,mock
+M00145,Hồ Chí Minh,Tân Bình,mock
+M00146,Hồ Chí Minh,Thủ Đức,mock
+M00147,Hà Nội,Bắc Từ Liêm,mock
+M00148,Hà Nội,Gia Lâm,mock
+M00149,Khánh Hòa,Nha Trang,mock
+M00150,Hồ Chí Minh,Quận 9,mock
+M00151,Hồ Chí Minh,Quận 11,mock
+M00152,Hà Nội,Thanh Trì,mock
+M00153,Hồ Chí Minh,Tân Bình,mock
+M00154,Đà Nẵng,Thanh Khê,mock
+M00155,Hồ Chí Minh,Gò Vấp,mock
+M00156,Hà Nội,Hà Đông,mock
+M00157,Hồ Chí Minh,Quận 9,mock
+M00158,Hà Nội,Thanh Xuân,mock
+M00159,Khánh Hòa,Nha Trang,mock
+M00160,Khánh Hòa,Nha Trang,mock
+M00161,Hà Nội,Nam Từ Liêm,mock
+M00162,Hồ Chí Minh,Tân Phú,mock
+M00163,Hà Nội,Hà Đông,mock
+M00164,Hà Nội,Hoàn Kiếm,mock
+M00165,Đà Nẵng,Sơn Trà,mock
+M00166,Hà Nội,Nam Từ Liêm,mock
+M00167,Khánh Hòa,Nha Trang,mock
+M00168,Hồ Chí Minh,Bình Chánh,mock
+M00169,Hồ Chí Minh,Thủ Đức,mock
+M00170,Hồ Chí Minh,Gò Vấp,mock
+M00171,Hồ Chí Minh,Quận 5,mock
+M00172,Hà Nội,Thanh Xuân,mock
+M00173,Đà Nẵng,Thanh Khê,mock
+M00174,Hà Nội,Đông Anh,mock
+M00175,Khánh Hòa,Cam Ranh,mock
+M00176,Hồ Chí Minh,Thủ Đức,mock
+M00177,Hồ Chí Minh,Gò Vấp,mock
+M00178,Hồ Chí Minh,Tân Bình,mock
+M00179,Hồ Chí Minh,Tân Bình,mock
+M00180,Khánh Hòa,Nha Trang,mock
+M00181,Hà Nội,Gia Lâm,mock
+M00182,Hồ Chí Minh,Bình Chánh,mock
+M00183,Hồ Chí Minh,Quận 11,mock
+M00184,Hồ Chí Minh,Gò Vấp,mock
+M00185,Hà Nội,Đống Đa,mock
+M00186,Hồ Chí Minh,Quận 9,mock
+M00187,Khánh Hòa,Ninh Hòa,mock
+M00188,Hà Nội,Hà Đông,mock
+M00189,Hà Nội,Cầu Giấy,mock
+M00190,Hà Nội,Đống Đa,mock
+M00191,Hồ Chí Minh,Tân Bình,mock
+M00192,Hà Nội,Hà Đông,mock
+M00193,Hà Nội,Hà Đông,mock
+M00194,Hà Nội,Chương Mỹ,mock
+M00195,Hồ Chí Minh,Tân Bình,mock
+M00196,Hồ Chí Minh,Quận 3,mock
+M00197,Khánh Hòa,Nha Trang,mock
+M00198,Hà Nội,Nam Từ Liêm,mock
+M00199,Hà Nội,Mỹ Đức,mock
+M00200,Khánh Hòa,Ninh Hòa,mock
+M00201,Hồ Chí Minh,Quận 6,mock
+M00202,Hà Nội,Chương Mỹ,mock
+M00203,Hà Nội,Tây Hồ,mock
+M00204,Hà Nội,Cầu Giấy,mock
+M00205,Hồ Chí Minh,Bình Tân,mock
+M00206,Hồ Chí Minh,Thủ Đức,mock
+M00207,Hồ Chí Minh,Quận 7,mock
+M00208,Hà Nội,Nam Từ Liêm,mock
+M00209,Khánh Hòa,Nha Trang,mock
+M00210,Hồ Chí Minh,Quận 11,mock
+M00211,Khánh Hòa,Nha Trang,mock
+M00212,Hồ Chí Minh,Quận 8,mock
+M00213,Hà Nội,Đống Đa,mock
+M00214,Hồ Chí Minh,Tân Bình,mock
+M00215,Hồ Chí Minh,Quận 6,mock
+M00216,Đà Nẵng,Hòa Vang,mock
+M00217,Hồ Chí Minh,Quận 12,mock
+M00218,Hồ Chí Minh,Quận 1,mock
+M00219,Khánh Hòa,Nha Trang,mock
+M00220,Hồ Chí Minh,Quận 9,mock
+M00221,Khánh Hòa,Cam Lâm,mock
+M00222,Hà Nội,Thanh Xuân,mock
+M00223,Khánh Hòa,Nha Trang,mock
+M00224,Hà Nội,Gia Lâm,mock
+M00225,Hồ Chí Minh,Bình Thạnh,mock
+M00226,Hà Nội,Thanh Xuân,mock
+M00227,Khánh Hòa,Nha Trang,mock
+M00228,Khánh Hòa,Ninh Hòa,mock
+M00229,Đà Nẵng,Hải Châu,mock
+M00230,Hồ Chí Minh,Quận 6,mock
+M00231,Khánh Hòa,Nha Trang,mock
+M00232,Hồ Chí Minh,Thủ Đức,mock
+M00233,Khánh Hòa,Nha Trang,mock
+M00234,Hà Nội,Thanh Trì,mock
+M00235,Hồ Chí Minh,Thủ Đức,mock
+M00236,Khánh Hòa,Nha Trang,mock
+M00237,Hà Nội,Sóc Sơn,mock
+M00238,Hà Nội,Hà Đông,mock
+M00239,Khánh Hòa,Nha Trang,mock
+M00240,Hồ Chí Minh,Tân Phú,mock
+M00241,Hà Nội,Đống Đa,mock
+M00242,Hồ Chí Minh,Quận 12,mock
+M00243,Hà Nội,Bắc Từ Liêm,mock
+M00244,Hồ Chí Minh,Quận 5,mock
+M00245,Hà Nội,Cầu Giấy,mock
+M00246,Hà Nội,Long Biên,mock
+M00247,Hà Nội,Hà Đông,mock
+M00248,Hồ Chí Minh,Quận 7,mock
+M00249,Hà Nội,Thanh Trì,mock
+M00250,Khánh Hòa,Nha Trang,mock
+M00251,Hà Nội,Hoàng Mai,mock
+M00252,Hà Nội,Gia Lâm,mock
+M00253,Hà Nội,Nam Từ Liêm,mock
+M00254,Khánh Hòa,Nha Trang,mock
+M00255,Đà Nẵng,Hòa Vang,mock
+M00256,Hồ Chí Minh,Quận 11,mock
+M00257,Hồ Chí Minh,Bình Thạnh,mock
+M00258,Khánh Hòa,Nha Trang,mock
+M00259,Khánh Hòa,Nha Trang,mock
+M00260,Hồ Chí Minh,Quận 5,mock
+M00261,Hà Nội,Thạch Thất,mock
+M00262,Hồ Chí Minh,Quận 3,mock
+M00263,Hà Nội,Hoàng Mai,mock
+M00264,Đà Nẵng,Hải Châu,mock
+M00265,Hồ Chí Minh,Quận 10,mock
+M00266,Hồ Chí Minh,Quận 1,mock
+M00267,Hà Nội,Hai Bà Trưng,mock
+M00268,Hồ Chí Minh,Quận 11,mock
+M00269,Đà Nẵng,Ngũ Hành Sơn,mock
+M00270,Đà Nẵng,Hải Châu,mock
+M00271,Hồ Chí Minh,Hóc Môn,mock
+M00272,Đà Nẵng,Liên Chiểu,mock
+M00273,Hồ Chí Minh,Bình Chánh,mock
+M00274,Hồ Chí Minh,Nhà Bè,mock
+M00275,Hồ Chí Minh,Gò Vấp,mock
+M00276,Khánh Hòa,Nha Trang,mock
+M00277,Hà Nội,Nam Từ Liêm,mock
+M00278,Hà Nội,Thanh Xuân,mock
+M00279,Hồ Chí Minh,Quận 9,mock
+M00280,Đà Nẵng,Ngũ Hành Sơn,mock
+M00281,Hồ Chí Minh,Quận 1,mock
+M00282,Hà Nội,Cầu Giấy,mock
+M00283,Khánh Hòa,Nha Trang,mock
+M00284,Hà Nội,Hà Đông,mock
+M00285,Hồ Chí Minh,Bình Tân,mock
+M00286,Hồ Chí Minh,Củ Chi,mock
+M00287,Hồ Chí Minh,Quận 10,mock
+M00288,Hồ Chí Minh,Gò Vấp,mock
+M00289,Khánh Hòa,Nha Trang,mock
+M00290,Hà Nội,Hà Đông,mock
+M00291,Đà Nẵng,Hải Châu,mock
+M00292,Hồ Chí Minh,Quận 8,mock
+M00293,Hồ Chí Minh,Tân Phú,mock
+M00294,Khánh Hòa,Nha Trang,mock
+M00295,Hồ Chí Minh,Quận 2,mock
+M00296,Hà Nội,Thanh Xuân,mock
+M00297,Hà Nội,Đống Đa,mock
+M00298,Hà Nội,Nam Từ Liêm,mock
+M00299,Hà Nội,Nam Từ Liêm,mock
+M00300,Hồ Chí Minh,Phú Nhuận,mock
+M00301,Hà Nội,Hoàn Kiếm,mock
+M00302,Hà Nội,Thanh Xuân,mock
+M00303,Hồ Chí Minh,Quận 10,mock
+M00304,Hồ Chí Minh,Quận 12,mock
+M00305,Khánh Hòa,Nha Trang,mock
+M00306,Đà Nẵng,Hải Châu,mock
+M00307,Hà Nội,Hoàng Mai,mock
+M00308,Hà Nội,Sóc Sơn,mock
+M00309,Hồ Chí Minh,Quận 8,mock
+M00310,Đà Nẵng,Sơn Trà,mock
+M00311,Hà Nội,Sóc Sơn,mock
+M00312,Đà Nẵng,Hải Châu,mock
+M00313,Khánh Hòa,Nha Trang,mock
+M00314,Hà Nội,Nam Từ Liêm,mock
+M00315,Hồ Chí Minh,Quận 8,mock
+M00316,Hồ Chí Minh,Phú Nhuận,mock
+M00317,Hồ Chí Minh,Quận 7,mock
+M00318,Hà Nội,Hai Bà Trưng,mock
+M00319,Hồ Chí Minh,Gò Vấp,mock
+M00320,Hồ Chí Minh,Quận 5,mock
+M00321,Hồ Chí Minh,Quận 3,mock
+M00322,Hồ Chí Minh,Quận 4,mock
+M00323,Hà Nội,Hoài Đức,mock
+M00324,Khánh Hòa,Ninh Hòa,mock
+M00325,Hồ Chí Minh,Bình Thạnh,mock
+M00326,Khánh Hòa,Cam Ranh,mock
+M00327,Đà Nẵng,Liên Chiểu,mock
+M00328,Hà Nội,Mê Linh,mock
+M00329,Hồ Chí Minh,Hóc Môn,mock
+M00330,Hồ Chí Minh,Quận 3,mock
+M00331,Hồ Chí Minh,Hóc Môn,mock
+M00332,Hà Nội,Hà Đông,mock
+M00333,Hồ Chí Minh,Quận 8,mock
+M00334,Khánh Hòa,Nha Trang,mock
+M00335,Đà Nẵng,Sơn Trà,mock
+M00336,Hồ Chí Minh,Quận 3,mock
+M00337,Hồ Chí Minh,Thủ Đức,mock
+M00338,Hồ Chí Minh,Hóc Môn,mock
+M00339,Hà Nội,Đống Đa,mock
+M00340,Hồ Chí Minh,Quận 9,mock
+M00341,Khánh Hòa,Cam Ranh,mock
+M00342,Hồ Chí Minh,Thủ Đức,mock
+M00343,Khánh Hòa,Nha Trang,mock
+M00344,Hồ Chí Minh,Thủ Đức,mock
+M00345,Hà Nội,Hoàng Mai,mock
+M00346,Hà Nội,Tây Hồ,mock
+M00347,Đà Nẵng,Hòa Vang,mock
+M00348,Hồ Chí Minh,Quận 9,mock
+M00349,Hà Nội,Hai Bà Trưng,mock
+M00350,Khánh Hòa,Nha Trang,mock
+M00351,Hà Nội,Sơn Tây,mock
+M00352,Hồ Chí Minh,Quận 12,mock
+M00353,Hồ Chí Minh,Nhà Bè,mock
+M00354,Hồ Chí Minh,Gò Vấp,mock
+M00355,Đà Nẵng,Hòa Vang,mock
+M00356,Hồ Chí Minh,Thủ Đức,mock
+M00357,Đà Nẵng,Hòa Vang,mock
+M00358,Hồ Chí Minh,Quận 9,mock
+M00359,Đà Nẵng,Hải Châu,mock
+M00360,Khánh Hòa,Nha Trang,mock
+M00361,Đà Nẵng,Cẩm Lệ,mock
+M00362,Hà Nội,Hoàng Mai,mock
+M00363,Đà Nẵng,Ngũ Hành Sơn,mock
+M00364,Đà Nẵng,Thanh Khê,mock
+M00365,Hồ Chí Minh,Quận 7,mock
+M00366,Hồ Chí Minh,Quận 12,mock
+M00367,Hồ Chí Minh,Thủ Đức,mock
+M00368,Đà Nẵng,Ngũ Hành Sơn,mock
+M00369,Hồ Chí Minh,Bình Thạnh,mock
+M00370,Đà Nẵng,Sơn Trà,mock
+M00371,Hồ Chí Minh,Quận 12,mock
+M00372,Đà Nẵng,Ngũ Hành Sơn,mock
+M00373,Hồ Chí Minh,Quận 2,mock
+M00374,Hồ Chí Minh,Bình Chánh,mock
+M00375,Hồ Chí Minh,Quận 7,mock
+M00376,Hồ Chí Minh,Bình Thạnh,mock
+M00377,Hà Nội,Thanh Trì,mock
+M00378,Khánh Hòa,Nha Trang,mock
+M00379,Hà Nội,Hoàng Mai,mock
+M00380,Hồ Chí Minh,Quận 10,mock
+M00381,Hồ Chí Minh,Quận 1,mock
+M00382,Hồ Chí Minh,Quận 9,mock
+M00383,Hồ Chí Minh,Quận 9,mock
+M00384,Hồ Chí Minh,Tân Bình,mock
+M00385,Hồ Chí Minh,Quận 7,mock
+M00386,Đà Nẵng,Liên Chiểu,mock
+M00387,Hà Nội,Cầu Giấy,mock
+M00388,Đà Nẵng,Liên Chiểu,mock
+M00389,Hồ Chí Minh,Nhà Bè,mock
+M00390,Hồ Chí Minh,Bình Chánh,mock
+M00391,Hà Nội,Hoàn Kiếm,mock
+M00392,Khánh Hòa,Nha Trang,mock
+M00393,Hồ Chí Minh,Quận 9,mock
+M00394,Hồ Chí Minh,Quận 12,mock
+M00395,Hồ Chí Minh,Bình Thạnh,mock
+M00396,Đà Nẵng,Liên Chiểu,mock
+M00397,Đà Nẵng,Liên Chiểu,mock
+M00398,Hà Nội,Thanh Xuân,mock
+M00399,Hồ Chí Minh,Bình Chánh,mock
+M00400,Hà Nội,Đống Đa,mock

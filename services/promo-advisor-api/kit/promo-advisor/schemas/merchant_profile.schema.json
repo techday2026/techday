@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "merchant_profile.schema.json",
+  "title": "Merchant Profile (output Skill 1)",
+  "description": "Cùng một schema cho mode internal và external. Mỗi field mang source để skill 3 tính confidence. Form external hiển thị đủ mọi field, chỉ field trong required_inputs của objective là bắt buộc.",
+  "type": "object",
+  "required": ["mode", "merchant", "business", "objective", "budget", "completeness"],
+  "properties": {
+    "mode": { "enum": ["internal", "external"] },
+    "generated_at": { "type": "string", "format": "date-time" },
+
+    "merchant": {
+      "type": "object",
+      "required": ["industry", "scale"],
+      "properties": {
+        "merchant_id":   { "type": ["string", "null"], "description": "Internal: bắt buộc nếu input là merchant name/id. External: null" },
+        "merchant_name": { "$ref": "#/$defs/str_field" },
+        "industry":      { "$ref": "#/$defs/industry_field" },
+        "scale":         { "$ref": "#/$defs/scale_field" },
+        "region":        { "$ref": "#/$defs/str_field" },
+        "branch_count":  { "$ref": "#/$defs/num_field" }
+      }
+    },
+
+    "business": {
+      "type": "object",
+      "properties": {
+        "aov":             { "$ref": "#/$defs/num_field", "description": "VND" },
+        "monthly_txn":     { "$ref": "#/$defs/num_field" },
+        "monthly_users":   { "$ref": "#/$defs/num_field" },
+        "repeat_rate_30d": { "$ref": "#/$defs/num_field", "description": "0–1" },
+        "margin_pct":      { "$ref": "#/$defs/num_field", "description": "Biên lợi nhuận gộp, 0–1" },
+        "peak_hours":      { "$ref": "#/$defs/list_field", "description": "VD [\"07-09\",\"14-17\"]" },
+        "offpeak_hours":   { "$ref": "#/$defs/list_field" }
+      }
+    },
+
+    "customers": {
+      "type": "object",
+      "description": "Số user theo recency bucket (common.yaml). Internal: từ data. External: thường null.",
+      "properties": {
+        "active":  { "$ref": "#/$defs/num_field" },
+        "lapsed":  { "$ref": "#/$defs/num_field" },
+        "dormant": { "$ref": "#/$defs/num_field" }
+      }
+    },
+
+    "products": {
+      "type": "array",
+      "description": "Luôn đến từ merchant khai (data giao dịch không có SKU). Bắt buộc khi objective = push_new_product.",
+      "items": {
+        "type": "object",
+        "required": ["product_name", "product_price"],
+        "properties": {
+          "product_name":       { "type": "string" },
+          "product_price":      { "type": "number" },
+          "product_margin_pct": { "type": ["number", "null"] },
+          "product_usp":        { "type": ["string", "null"] },
+          "is_new":             { "type": "boolean" },
+          "launch_date":        { "type": ["string", "null"], "format": "date" }
+        }
+      }
+    },
+
+    "history": {
+      "type": "object",
+      "description": "Internal only: tóm tắt campaign cũ của chính merchant",
+      "properties": {
+        "campaign_count": { "type": "integer" },
+        "avg_rr":         { "type": ["number", "null"] },
+        "avg_budget_utilization": { "type": ["number", "null"] },
+        "last_campaign_end": { "type": ["string", "null"], "format": "date" }
+      }
+    },
+
+    "objective": {
+      "type": "object",
+      "required": ["code", "raw_text"],
+      "properties": {
+        "code":       { "enum": ["acquisition_new_user", "winback", "retention_frequency", "increase_aov", "offpeak_traffic", "push_new_product"] },
+        "raw_text":   { "type": "string", "description": "Câu merchant/operator nhập" },
+        "match_confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "alternatives": { "type": "array", "items": { "type": "string" }, "description": "Objective khác có thể khớp nếu raw_text mơ hồ" }
+      }
+    },
+
+    "budget": {
+      "type": "object",
+      "required": ["amount"],
+      "properties": {
+        "amount":   { "type": "number", "description": "VND" },
+        "duration_days": { "type": ["integer", "null"] }
+      }
+    },
+
+    "completeness": {
+      "type": "object",
+      "description": "Để app nhắc merchant bổ sung field nào",
+      "required": ["missing_required", "missing_recommended", "profile_confidence"],
+      "properties": {
+        "missing_required":    { "type": "array", "items": { "type": "string" } },
+        "missing_recommended": { "type": "array", "items": { "type": "string" } },
+        "filled_by_default":   { "type": "array", "items": { "type": "string" } },
+        "profile_confidence":  { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    }
+  },
+
+  "$defs": {
+    "source": { "enum": ["data", "declared", "industry_default", "missing"] },
+    "str_field": {
+      "type": "object", "required": ["value", "source"],
+      "properties": { "value": { "type": ["string", "null"] }, "source": { "$ref": "#/$defs/source" } }
+    },
+    "num_field": {
+      "type": "object", "required": ["value", "source"],
+      "properties": { "value": { "type": ["number", "null"] }, "source": { "$ref": "#/$defs/source" } }
+    },
+    "list_field": {
+      "type": "object", "required": ["value", "source"],
+      "properties": { "value": { "type": ["array", "null"], "items": { "type": "string" } }, "source": { "$ref": "#/$defs/source" } }
+    },
+    "industry_field": {
+      "type": "object", "required": ["value", "source"],
+      "properties": {
+        "value": { "enum": ["fnb_cafe_tea", "fnb_restaurant", "retail_convenience", "fashion", "beauty_spa"] },
+        "source": { "$ref": "#/$defs/source" }
+      }
+    },
+    "scale_field": {
+      "type": "object", "required": ["value", "source"],
+      "properties": {
+        "value": { "enum": ["micro", "small", "medium", "chain"] },
+        "source": { "$ref": "#/$defs/source" }
+      }
+    }
+  }
+}

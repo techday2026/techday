@@ -1,0 +1,241 @@
+{
+  "_note": "Agent tool contract v3 (2026-11-26). Changes vs v2: enums follow the DA kit (skill/promo-advisor/knowledge/*); pool/capacity is back in (DA ruling revised, see CLAUDE.md); suggest_segments renamed suggest_target and backed by scripts/s4_target.py; each tool names the script that implements it and its status. LLM handles intent parsing, explanation, what-if and diagnosis in text; tools do the numbers. Change after freeze needs SWE + DA2 agreement.",
+  "enums": {
+    "industry": [
+      "fnb_cafe_tea",
+      "fnb_restaurant",
+      "retail_convenience",
+      "fashion",
+      "beauty_spa",
+      "overall"
+    ],
+    "scale": [
+      "micro",
+      "small",
+      "medium",
+      "chain"
+    ],
+    "objective": [
+      "acquisition_new_user",
+      "winback",
+      "retention_frequency",
+      "increase_aov",
+      "offpeak_traffic",
+      "push_new_product"
+    ],
+    "voucher_type": [
+      "percent_with_cap",
+      "fixed_amount"
+    ],
+    "voucher_scope": [
+      "bill",
+      "product"
+    ],
+    "recency_bucket": [
+      "active",
+      "lapsed",
+      "dormant",
+      "never"
+    ],
+    "field_source": [
+      "data",
+      "declared",
+      "industry_default",
+      "missing"
+    ],
+    "preference": [
+      "balanced",
+      "roi",
+      "growth"
+    ],
+    "confidence": [
+      "high",
+      "medium",
+      "low"
+    ],
+    "industry_note": "'overall' = benchmark tổng mọi ngành, dùng khi không ngành nào hợp (confidence thấp). Không phải lựa chọn người dùng chọn trực tiếp."
+  },
+  "known_gaps_vs_demo": [
+    "Demo templates xu / tier / comeback / second are NOT in the phase-1 kit (only percent_with_cap and fixed_amount). Hide them in the UI or map them to the two supported types.",
+    "Demo objective names (new/aware/repeat/aov/react/launch) map to: new->acquisition_new_user, aware->acquisition_new_user, repeat->retention_frequency, aov->increase_aov, react->winback, launch->push_new_product. offpeak_traffic has no demo equivalent."
+  ],
+  "tools": [
+    {
+      "name": "get_industry_benchmark",
+      "implements": "S1 Profile + S2 Benchmark",
+      "status": "READY (mock): scripts/benchmark.py. S1 dựng profile (source theo field), S2 peer group + fallback, resolve_industry gợi ý ngành. Tests: tests/run_plan_tests.py",
+      "description": "Resolve merchant profile (industry defaults fill missing fields, every field carries a source) and return aggregate benchmark for the peer group. Falls back to wider peer group when n < benchmark_min_sample. Excludes is_budget_capped campaigns from RR.",
+      "input": {
+        "industry": "mã ngành HOẶC chữ tự do (vd 'tiệm bánh mì') HOẶC overall",
+        "industry_confirmed": "bool (true sau khi người dùng xác nhận gợi ý)",
+        "scale": "enum",
+        "objective": "enum",
+        "objective_text": "string",
+        "budget": "number",
+        "days": "int|null",
+        "region": "HCM|HN|DN|OTHER",
+        "branch_count": "int",
+        "aov": "number|null",
+        "margin_pct": "number 0-1|null",
+        "merchant_id": "string|null (internal)",
+        "products": "[{product_name, product_price, product_margin_pct, product_usp}]|null"
+      },
+      "output": {
+        "profile": "merchant_profile.schema.json (có completeness.input_completeness_pct)",
+        "industry_resolution": {
+          "industry": "enum",
+          "status": "exact|suggested|overall",
+          "candidates": [
+            {
+              "industry": "enum",
+              "label": "string",
+              "reason": "string"
+            }
+          ],
+          "note": "string"
+        },
+        "benchmark": {
+          "n_campaigns": "int",
+          "peer_group": "string",
+          "peer_fallback_level": "int",
+          "redeem_rate": "number",
+          "cost_per_redeem_vnd": "number",
+          "aov_vnd": "number",
+          "gmv_per_cost": "number",
+          "by_voucher_type": [
+            {
+              "voucher_type": "enum",
+              "redeem_rate": "number",
+              "n": "int"
+            }
+          ],
+          "sample_ok": "bool"
+        },
+        "data_as_of": "string",
+        "source": "mock|custom"
+      },
+      "cli": "python scripts/benchmark.py --input in.json [--out out.json]"
+    },
+    {
+      "name": "design_plan",
+      "implements": "S3 Voucher",
+      "status": "READY (mock): scripts/design_plan.py. Ứng viên theo playbook -> guardrail -> chấm 6 thành phần -> chính 70% / phụ 30%. Tests: tests/run_plan_tests.py (nối S3->S4->replay)",
+      "description": "Generate voucher candidates per objective playbook, apply guardrails, score (fit, expected_rr, reach, cost_efficiency, budget_fit, risk), pick primary 70% / secondary 30% budget. Reach score comes back from suggest_target. Confidence label is separate from the score.",
+      "input": {
+        "(cùng input với get_industry_benchmark; benchmark tự tính lại bên trong)": "",
+        "preference": "enum",
+        "min_spend_factor": "number (default 1.0)",
+        "reach_by_option": "{design_key: reach_score 0-1} từ suggest_target (tùy chọn)"
+      },
+      "output": {
+        "plan_version_inputs": "echo",
+        "industry_resolution": "như get_industry_benchmark",
+        "profile": "merchant_profile",
+        "assumed_fields": [
+          "string"
+        ],
+        "input_completeness_pct": "number (độ đầy đủ thông tin, KHÔNG phải độ chính xác dự báo)",
+        "confidence": "high|medium|low",
+        "confidence_score": "0-1",
+        "benchmark": "object",
+        "primary": "Option (role primary, budget_share 0.7)",
+        "secondary": "Option|null (0.3)",
+        "options": [
+          "Option (top 4 ở full budget, mỗi cái có design_key)"
+        ],
+        "totals": {
+          "redeems": "int",
+          "cost_vnd": "int",
+          "gmv_vnd": "int (số lượt x giỏ tối thiểu, không phải doanh thu tăng thêm)"
+        },
+        "weights_used": "object",
+        "warnings": [
+          "object"
+        ],
+        "source": "mock|custom",
+        "Option": "s3_options.schema.json + role, budget_vnd, expected_redeems, expected_cost_vnd, rr_basis, score, score_parts, design_key"
+      },
+      "cli": "python scripts/design_plan.py --input in.json [--preference balanced|roi|growth] [--min-spend-factor 1.0] [--reach reach.json] [--out plan.json] [--s3-out s3.json]"
+    },
+    {
+      "name": "suggest_target",
+      "implements": "S4 Target (replaces suggest_segments of v2)",
+      "status": "READY: scripts/s4_target.py, 6/6 tests PASS on mock. Real aggregate per district, snapshot 2026-11-25. --source bq not yet run (~2.4 GB per call)",
+      "description": "For each voucher option: pool per segment (active / lapsed / dormant from S1 + never_vertical / never_other from USER_PROFILE aggregate), capacity, three target sets narrow / recommended / broad, expected_redeem capped by capacity, reach_score. Segments < 100 shown as '<100'. No user list is ever returned.",
+      "input": {
+        "profile": "merchant_profile.schema.json",
+        "options": "s3_options.schema.json",
+        "location": "'City|District A;District B' | null",
+        "ages": "[string]|null",
+        "gender": "male|female|null",
+        "source": "mock|bq"
+      },
+      "output": "schemas/s4_target_output.schema.json",
+      "cli": "python scripts/s4_target.py --profile s1.json --options s3.json [--location ...] [--ages ...] [--gender ...] [--source mock|bq] --out s4.json",
+      "always_warns": [
+        "CONSENT_UNVERIFIED (hiển thị ghi chú nhỏ, không chặn)",
+        "MOCK_SOURCE khi source=mock"
+      ]
+    },
+    {
+      "name": "fetch_campaign_performance",
+      "implements": "Replay / monitor (DA3)",
+      "status": "READY (mock): scripts/replay.py, tests/run_replay_tests.py 13/13 PASS. Data mock REPLAY_BM_01 (14 ngày). Thay bằng data thật qua 02_sql/04_replay.sql (cùng schema CSV), template, bảng nguồn chưa kiểm tra (DA3 + DA1)",
+      "description": "Daily performance of a replayed campaign derived from a real past campaign of a similar merchant.",
+      "input": {
+        "campaign_id": "string (mock: REPLAY_BM_01)",
+        "through_day": "int (kẹp về duration)"
+      },
+      "output": "schemas/replay_output.schema.json: days[] (redeems, cost_vnd, budget_used_pct lũy kế, by_segment, hour_histogram), forecast_vs_actual (tuyến tính pro-rata), signals (pace_vs_plan, budget_burn_vs_prorata, projected_exhaustion_day, min_spend_over_aov, segments, top_hours), warnings, data_origin mock|real. one_time_buyer_pct / cart_abandon của v2 bỏ vì không có data",
+      "cli": "python scripts/replay.py --campaign-id REPLAY_BM_01 --through-day 7 [--out r.json]"
+    },
+    {
+      "name": "create_campaign_draft",
+      "implements": "S5 Brief + draft",
+      "status": "NOT started (SWE: app DB; DA: brief template)",
+      "description": "Create a campaign draft in the app DB (sandbox, no production API). Status starts as pending_approval; only a human approves. Brief text combines profile, chosen option, chosen target set, assumptions, warnings.",
+      "input": {
+        "merchant_id": "string|null",
+        "profile": "object",
+        "option": "one item of design_plan.options",
+        "target_set": "one of narrow|recommended|broad from suggest_target",
+        "assumptions": [
+          "string"
+        ],
+        "warnings": [
+          "object"
+        ],
+        "created_by": "agent"
+      },
+      "output": {
+        "draft_id": "string",
+        "status": "pending_approval",
+        "created_at": "iso datetime",
+        "brief_markdown": "string"
+      }
+    }
+  ],
+  "flow": [
+    "get_industry_benchmark",
+    "design_plan",
+    "suggest_target",
+    "(design_plan again with reach_by_option, then re-run suggest_target if stock changed)",
+    "fetch_campaign_performance (replay)",
+    "create_campaign_draft"
+  ],
+  "human_controls": [
+    "provide or correct merchant inputs (AOV, margin, stores, budget, location, product, ...)",
+    "choose preference (ROI / growth) and ask what-if",
+    "choose target set (narrow / recommended / broad) and age / gender filters",
+    "apply or decline the agent's adjustment after the 7-day replay",
+    "finalize the plan and approve or reject the draft (agent cannot approve)"
+  ],
+  "decisions_2026_11_26": [
+    "Data merchant/campaign/replay = DỮ LIỆU MÔ PHỎNG (không dùng data merchant thật). Mọi output kèm source=mock; UI/slide ghi rõ.",
+    "RR = redeem / stock.",
+    "objective do người dùng nhập; agent hiểu từ câu chat và hỏi lại khi mơ hồ (objective.alternatives, match_confidence).",
+    "Ngành chưa có trong 5 ngành (vd bánh mì): agent gợi ý ngành gần nhất cho người dùng xác nhận; không có ngành hợp -> industry=overall, confidence low. Agent không tự chốt ngành khi match yếu.",
+    "is_consent: giữ lọc, chỉ hiển thị ghi chú nhỏ, không cảnh báo nổi bật (không chặn trải nghiệm).",
+    "Pool từ aggregate theo quận (không user-level); số hiển thị làm tròn tới trăm, segment < 100 hiện '<100'."
+  ]
+}

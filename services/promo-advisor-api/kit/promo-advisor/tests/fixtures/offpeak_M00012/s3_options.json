@@ -1,0 +1,27 @@
+{
+  "objective": "offpeak_traffic",
+  "options": [
+    {
+      "option_id": "A",
+      "voucher_type": "fixed_amount",
+      "voucher_scope": "bill",
+      "effective_discount": 15000,
+      "vc_stock": 1851,
+      "expected_rr": 0.18,
+      "usage_limit_per_user": 2,
+      "eligibility": {
+        "include_buckets": [
+          "active",
+          "lapsed",
+          "dormant",
+          "never"
+        ],
+        "exclude_buckets": []
+      },
+      "discount_amount": 15000,
+      "min_spend": 60000,
+      "time_window": "14-17",
+      "duration_days": 30
+    }
+  ]
+}

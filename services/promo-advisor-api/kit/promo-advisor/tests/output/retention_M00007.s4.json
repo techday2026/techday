@@ -1,0 +1,154 @@
+{
+  "step": "s4_target",
+  "generated_at": "2026-11-28T13:56:33+07:00",
+  "merchant_id": "M00007",
+  "objective": "retention_frequency",
+  "industry": "retail_convenience",
+  "estimate_source": "mock",
+  "snapshot_date": "2026-11-25",
+  "location": {
+    "city": "Hà Nội",
+    "districts": [
+      "Sóc Sơn"
+    ],
+    "source": "mock"
+  },
+  "demographic": null,
+  "area": {
+    "eligible": 23936,
+    "eligible_gps": 14648,
+    "vertical": 411,
+    "verticals": [
+      "CVS",
+      "SUPERMARKET",
+      "MASS MERCHANT"
+    ]
+  },
+  "segments": {
+    "active": 210,
+    "lapsed": 367,
+    "dormant": 416,
+    "never_vertical": 394,
+    "never_other": 22549
+  },
+  "options": [
+    {
+      "option_id": "A",
+      "vc_stock": 907,
+      "expected_rr": 0.35,
+      "demand_expected_redeem_s3": 317.4,
+      "eligible_segments": [
+        "active"
+      ],
+      "targeting": {
+        "narrow": {
+          "segments": [
+            "active"
+          ],
+          "pool": 210,
+          "capacity": 189.0,
+          "expected_redeem": 189,
+          "expected_cost": 1190700,
+          "reach_score": 0.298,
+          "segment_detail": [
+            {
+              "segment": "active",
+              "pool": 210,
+              "take_rate": 0.3,
+              "capacity": 189.0,
+              "gps_only": false,
+              "sampled": false,
+              "segment_total": 210
+            }
+          ]
+        },
+        "recommended": {
+          "segments": [
+            "active"
+          ],
+          "pool": 210,
+          "capacity": 189.0,
+          "expected_redeem": 189,
+          "expected_cost": 1190700,
+          "reach_score": 0.298,
+          "segment_detail": [
+            {
+              "segment": "active",
+              "pool": 210,
+              "take_rate": 0.3,
+              "capacity": 189.0,
+              "gps_only": false,
+              "sampled": false,
+              "segment_total": 210
+            }
+          ]
+        },
+        "broad": {
+          "segments": [
+            "active"
+          ],
+          "pool": 210,
+          "capacity": 189.0,
+          "expected_redeem": 189,
+          "expected_cost": 1190700,
+          "reach_score": 0.298,
+          "segment_detail": [
+            {
+              "segment": "active",
+              "pool": 210,
+              "take_rate": 0.3,
+              "capacity": 189.0,
+              "gps_only": false,
+              "sampled": false,
+              "segment_total": 210
+            }
+          ]
+        }
+      },
+      "warnings": [
+        {
+          "code": "POOL_TOO_NARROW",
+          "message": "Pool đề xuất 210 < 1000",
+          "impact": "Số đo dao động lớn, khó đạt KPI",
+          "fix": "Nới sang quận lân cận (--location 'Tỉnh|Quận A;Quận B') hoặc bỏ lọc demographic",
+          "workaround": ""
+        },
+        {
+          "code": "CAPACITY_LT_DEMAND",
+          "message": "Cả tệp rộng nhất chỉ hấp thụ ~189 lượt < expected redeem 317",
+          "impact": "Budget không tiêu hết; expected_redeem thật bị chặn bởi tệp",
+          "fix": "Giảm stock xuống ≤ 540 (S3) hoặc mở rộng khu vực",
+          "workaround": "Dùng expected_redeem của S4 (đã chặn theo capacity) cho Brief"
+        },
+        {
+          "code": "POOL_LT_STOCK",
+          "message": "Pool 210 < stock 907",
+          "impact": "Phát không hết voucher",
+          "fix": "Giảm stock hoặc mở rộng khu vực",
+          "workaround": ""
+        }
+      ]
+    }
+  ],
+  "warnings": [
+    {
+      "code": "CONSENT_UNVERIFIED",
+      "message": "Đang lọc is_consent = TRUE nhưng chưa xác nhận nghĩa của cột",
+      "impact": "Pool có thể lệch tới ~29%",
+      "fix": "Xác nhận với owner view USER_PROFILE",
+      "workaround": "Chạy tiếp; ghi chú trong Brief"
+    },
+    {
+      "code": "MOCK_SOURCE",
+      "message": "Số khu vực lấy từ aggregate theo quận (snapshot), không query trực tiếp",
+      "impact": "Không lọc được tổ hợp tiêu chí chính xác",
+      "fix": "Chạy --source bq trước khi duyệt thật",
+      "workaround": ""
+    }
+  ],
+  "assumptions": [
+    "take_rate theo segment là giả định (knowledge/target.yaml)",
+    "khách của quán (active/lapsed/dormant) giả định nằm trong khu vực quán",
+    "never = user eligible khu vực − khách đã biết của quán"
+  ]
+}

@@ -1,0 +1,196 @@
+{
+  "step": "s4_target",
+  "generated_at": "2026-11-28T13:56:33+07:00",
+  "merchant_id": "M00012",
+  "objective": "offpeak_traffic",
+  "industry": "fnb_restaurant",
+  "estimate_source": "mock",
+  "snapshot_date": "2026-11-25",
+  "location": {
+    "city": "Hồ Chí Minh",
+    "districts": [
+      "Bình Tân"
+    ],
+    "source": "mock"
+  },
+  "demographic": null,
+  "area": {
+    "eligible": 176486,
+    "eligible_gps": 117530,
+    "vertical": 7600,
+    "verticals": [
+      "RESTAURANT",
+      "FOOD DELIVERY",
+      "FAST FOOD",
+      "MASS MERCHANT"
+    ]
+  },
+  "segments": {
+    "active": 632,
+    "lapsed": 1357,
+    "dormant": 1840,
+    "never_vertical": 7435,
+    "never_other": 165222
+  },
+  "options": [
+    {
+      "option_id": "A",
+      "vc_stock": 1851,
+      "expected_rr": 0.18,
+      "demand_expected_redeem_s3": 333.2,
+      "eligible_segments": [
+        "active",
+        "lapsed",
+        "never_vertical",
+        "dormant",
+        "never_other"
+      ],
+      "targeting": {
+        "narrow": {
+          "segments": [
+            "active"
+          ],
+          "pool": 632,
+          "capacity": 379.2,
+          "expected_redeem": 333,
+          "expected_cost": 4997700,
+          "reach_score": 0.569,
+          "segment_detail": [
+            {
+              "segment": "active",
+              "pool": 632,
+              "take_rate": 0.3,
+              "capacity": 379.2,
+              "gps_only": false,
+              "sampled": false,
+              "segment_total": 632
+            }
+          ]
+        },
+        "recommended": {
+          "segments": [
+            "active",
+            "lapsed"
+          ],
+          "pool": 718,
+          "capacity": 399.8,
+          "expected_redeem": 333,
+          "expected_cost": 4997700,
+          "reach_score": 0.6,
+          "segment_detail": [
+            {
+              "segment": "active",
+              "pool": 632,
+              "take_rate": 0.3,
+              "capacity": 379.2,
+              "gps_only": false,
+              "sampled": false,
+              "segment_total": 632
+            },
+            {
+              "segment": "lapsed",
+              "pool": 86,
+              "take_rate": 0.12,
+              "capacity": 20.6,
+              "gps_only": false,
+              "sampled": true,
+              "segment_total": 1357,
+              "pool_display": "<100"
+            }
+          ]
+        },
+        "broad": {
+          "segments": [
+            "active",
+            "lapsed",
+            "never_vertical",
+            "dormant",
+            "never_other"
+          ],
+          "pool": 176486,
+          "capacity": 6589.0,
+          "expected_redeem": 333,
+          "expected_cost": 4997700,
+          "reach_score": 1.0,
+          "segment_detail": [
+            {
+              "segment": "active",
+              "pool": 632,
+              "take_rate": 0.3,
+              "capacity": 379.2,
+              "gps_only": false,
+              "sampled": false,
+              "segment_total": 632
+            },
+            {
+              "segment": "lapsed",
+              "pool": 1357,
+              "take_rate": 0.12,
+              "capacity": 325.7,
+              "gps_only": false,
+              "sampled": false,
+              "segment_total": 1357
+            },
+            {
+              "segment": "never_vertical",
+              "pool": 7435,
+              "take_rate": 0.05,
+              "capacity": 743.5,
+              "gps_only": false,
+              "sampled": false,
+              "segment_total": 7435
+            },
+            {
+              "segment": "dormant",
+              "pool": 1840,
+              "take_rate": 0.05,
+              "capacity": 184.0,
+              "gps_only": false,
+              "sampled": false,
+              "segment_total": 1840
+            },
+            {
+              "segment": "never_other",
+              "pool": 165222,
+              "take_rate": 0.015,
+              "capacity": 4956.7,
+              "gps_only": false,
+              "sampled": false,
+              "segment_total": 165222
+            }
+          ]
+        }
+      },
+      "warnings": [
+        {
+          "code": "POOL_TOO_NARROW",
+          "message": "Pool đề xuất 718 < 1000",
+          "impact": "Số đo dao động lớn, khó đạt KPI",
+          "fix": "Nới sang quận lân cận (--location 'Tỉnh|Quận A;Quận B') hoặc bỏ lọc demographic",
+          "workaround": ""
+        }
+      ]
+    }
+  ],
+  "warnings": [
+    {
+      "code": "CONSENT_UNVERIFIED",
+      "message": "Đang lọc is_consent = TRUE nhưng chưa xác nhận nghĩa của cột",
+      "impact": "Pool có thể lệch tới ~29%",
+      "fix": "Xác nhận với owner view USER_PROFILE",
+      "workaround": "Chạy tiếp; ghi chú trong Brief"
+    },
+    {
+      "code": "MOCK_SOURCE",
+      "message": "Số khu vực lấy từ aggregate theo quận (snapshot), không query trực tiếp",
+      "impact": "Không lọc được tổ hợp tiêu chí chính xác",
+      "fix": "Chạy --source bq trước khi duyệt thật",
+      "workaround": ""
+    }
+  ],
+  "assumptions": [
+    "take_rate theo segment là giả định (knowledge/target.yaml)",
+    "khách của quán (active/lapsed/dormant) giả định nằm trong khu vực quán",
+    "never = user eligible khu vực − khách đã biết của quán"
+  ]
+}

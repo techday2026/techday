@@ -1,0 +1,4 @@
+pyyaml>=6
+# chỉ để chạy mock_data/generate_mock_data.py và validate_patterns.py (không cần khi chạy tool):
+# pandas
+# numpy

@@ -1,0 +1,20 @@
+objective: retention_frequency
+label: "Giữ chân / tăng tần suất khách quen"
+aliases: ["khách quen", "mua thường xuyên hơn", "tăng tần suất", "retention", "loyalty"]
+kpi: repeat_txn_per_user
+required_inputs: [industry, scale, budget]
+recommended_inputs: [aov, margin_pct, repeat_rate_30d]
+voucher_rules:
+  scope: bill
+  types: [percent_with_cap, fixed_amount]
+  min_spend: {max_ratio_to_aov: 1.1}
+  effective_discount_pct: [0.05, 0.15]      # nhẹ: khách quen vốn đã mua, tránh trợ giá thừa
+  usage_limit_per_user: [2, 4]
+  duration_days: [21, 45]
+eligibility:
+  include_buckets: [active]
+  exclude_buckets: [lapsed, dormant, never]
+scoring_weights: {fit: 0.20, expected_rr: 0.20, reach: 0.10, cost_efficiency: 0.30, budget_fit: 0.10, risk: 0.10}
+warnings:
+  - when: "effective_discount_pct > 0.15"
+    message: "Giảm sâu cho khách vốn đã mua → chi phí cao, ít doanh thu tăng thêm"

@@ -1,0 +1,29 @@
+id: winback_M00397
+why: Budget 30tr quá lớn so với 2.363 khách lapsed → S4 phải báo S3 giảm stock
+s1_input:
+  merchant_id: M00397
+  text: kéo khách cũ lâu rồi không ghé quay lại quán
+  budget: 30000000
+  duration_days: 21
+s1_expect:
+  mode: internal
+  objective: winback
+  customers.lapsed: 2363
+s3_expect:
+  note: 'S3 chưa build: dùng tests/fixtures/<id>/s3_options.json làm stand-in. Khi
+    S3 xong, so output S3 với fixture theo schemas/s3_options.schema.json'
+s4_run:
+  profile: tests/fixtures/winback_M00397/s1_profile.json
+  options: tests/fixtures/winback_M00397/s3_options.json
+  location: null
+  ages: null
+  location_note: 'mock: Đà Nẵng|Liên Chiểu'
+s4_expect:
+  allowed_segments:
+  - lapsed
+  recommended_segments:
+  - lapsed
+  warnings_include:
+  - CAPACITY_LT_DEMAND
+  - POOL_LT_STOCK
+  - CONSENT_UNVERIFIED

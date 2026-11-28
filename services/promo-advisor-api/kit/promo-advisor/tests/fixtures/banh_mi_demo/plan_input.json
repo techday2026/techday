@@ -1,0 +1,13 @@
+{
+  "industry": "tiệm bánh mì",
+  "scale": "micro",
+  "objective": "increase_aov",
+  "objective_text": "tăng giá trị đơn",
+  "budget": 10000000,
+  "days": 14,
+  "region": "HCM",
+  "branch_count": 1,
+  "aov": 35000,
+  "margin_pct": 0.5,
+  "merchant_name": "Tiệm bánh mì A"
+}

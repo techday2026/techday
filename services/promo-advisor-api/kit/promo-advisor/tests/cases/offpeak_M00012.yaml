@@ -1,0 +1,31 @@
+id: offpeak_M00012
+why: Mọi bucket hợp lệ; tệp đề xuất chỉ cần active + lapsed là đủ hấp thụ stock
+s1_input:
+  merchant_id: M00012
+  text: buổi chiều quán vắng quá
+  budget: 5000000
+  duration_days: 30
+s1_expect:
+  mode: internal
+  objective: offpeak_traffic
+s3_expect:
+  note: 'S3 chưa build: dùng tests/fixtures/<id>/s3_options.json làm stand-in. Khi
+    S3 xong, so output S3 với fixture theo schemas/s3_options.schema.json'
+s4_run:
+  profile: tests/fixtures/offpeak_M00012/s1_profile.json
+  options: tests/fixtures/offpeak_M00012/s3_options.json
+  location: null
+  ages: null
+  location_note: 'mock: Hồ Chí Minh|Bình Tân'
+s4_expect:
+  allowed_segments:
+  - active
+  - lapsed
+  - never_vertical
+  - dormant
+  - never_other
+  recommended_segments:
+  - active
+  - lapsed
+  warnings_include:
+  - CONSENT_UNVERIFIED

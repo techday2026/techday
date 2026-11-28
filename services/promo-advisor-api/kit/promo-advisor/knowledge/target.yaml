@@ -1,0 +1,121 @@
+# =====================================================================
+# Merchant Promotion Advisor – cấu hình Skill 4 (Target)
+# Mọi ngưỡng / hệ số của S4 nằm ở đây. Không hardcode trong code skill.
+# Số có nhãn "measured" đo từ momovn-user-profile.USER_PROFILE.V_USER_PROFILE
+# (snapshot 2026-11-25). Số có nhãn "assumption" là giả định, cần hiệu chỉnh.
+# =====================================================================
+
+version: 0.1
+
+# ---------------------------------------------------------------------
+# Nguồn data
+# ---------------------------------------------------------------------
+source:
+  user_profile_view: "momovn-user-profile.USER_PROFILE.V_USER_PROFILE"
+  mock_file: "mock_data/output/user_profile_district_agg.csv"   # aggregate thật theo quận, 4 tỉnh
+  merchant_location_mock: "mock_data/output/merchant_location.csv"
+  bq:
+    maximum_bytes_billed: 5000000000
+    always_dry_run_first: true
+  forbidden_columns:    # PII – không SELECT, không lọc
+    [phone_new, phone_old, email, user_name, dob, yob, kyc_name, kyc_address, kyc_dob,
+     kyc_issue_place, kyc_issue_date, kyc_expired_date, kyc_id_card_type, kyc_id_card_type_detail,
+     verify_info, bank_code, bank_name, bank_verify_name, bank_verify_personalid, bank_acc_no,
+     bank_verify_dob, email_bank]
+
+# ---------------------------------------------------------------------
+# Lớp lọc chung (áp cho mọi objective) – định nghĩa "eligible user"
+# ---------------------------------------------------------------------
+base_filter:
+  sql: >-
+    is_end_user AND is_active AND NOT IFNULL(is_deleted,FALSE)
+    AND NOT IFNULL(is_momo_employee,FALSE) AND is_a30_user
+    AND IFNULL(is_consent,FALSE) AND age_group != '[1]. <18 y/o'
+  note: "is_consent chưa xác nhận nghĩa với data owner → luôn kèm warning CONSENT_UNVERIFIED"
+
+# ---------------------------------------------------------------------
+# Map region của dim_merchant (S1) sang most_city_a60
+# Quận phải theo địa giới CŨ (view chưa cập nhật sáp nhập 2025)
+# ---------------------------------------------------------------------
+region_to_city:
+  HCM: "Hồ Chí Minh"
+  HN: "Hà Nội"
+  DN: "Đà Nẵng"
+  OTHER: "Khánh Hòa"        # mock: OTHER dùng Khánh Hòa làm đại diện tỉnh
+district_aliases:            # quận mới / tên gộp → các giá trị trong view
+  "Thành phố Thủ Đức": ["Thủ Đức", "Quận 2", "Quận 9"]
+
+# ---------------------------------------------------------------------
+# Ngành của merchant → các giá trị newvertical trong top 3 ngành của user
+# User có >=1 giá trị trong most/second/third_newvertical_merchant = "có thói quen ngành"
+# ---------------------------------------------------------------------
+industry_verticals:
+  fnb_cafe_tea:       [COFFEE CHAINS AND MILK TEA, FOOD DELIVERY, FAST FOOD]
+  fnb_restaurant:     [RESTAURANT, FOOD DELIVERY, FAST FOOD, MASS MERCHANT]
+  retail_convenience: [CVS, SUPERMARKET, MASS MERCHANT]
+  fashion:            [SHOPPING, MARKETPLACE, MASS ECOM]
+  beauty_spa:         [SHOPPING, MASS MERCHANT]          # proxy yếu: view không có ngành làm đẹp
+
+# ---------------------------------------------------------------------
+# Demographic – chỉ dùng khi merchant/operator khai target_ages / target_gender
+# Share đo trên toàn quốc A30 (measured). Áp cho từng quận theo giả định độc lập.
+# ---------------------------------------------------------------------
+demographic_share:
+  age_group:                 # measured, A30 toàn quốc, đã bỏ <18 khỏi mẫu số
+    "[2]. 18 - 22 y/o": 0.296
+    "[3]. 23 - 26 y/o": 0.202
+    "[4]. 27 - 30 y/o": 0.146
+    "[5]. 31 - 35 y/o": 0.152
+    "[6]. 36 - 40 y/o": 0.092
+    "[7]. >40 y/o":     0.110
+  gender:                    # measured, A30 toàn quốc
+    male: 0.492
+    female: 0.415
+    unknown: 0.093
+
+# ---------------------------------------------------------------------
+# Segment của S4
+#  - Bucket merchant (active/lapsed/dormant): đếm từ S1 profile.customers
+#  - never: user ở khu vực quán chưa từng mua = area_eligible − khách của quán
+#    tách never_vertical (có thói quen ngành) / never_other
+# take_rate = tỷ lệ user trong segment sẽ redeem ít nhất 1 lượt nếu được phát voucher
+#   (assumption – cần hiệu chỉnh bằng user_redeem / vc_delivery theo segment khi có data)
+# priority: thứ tự ưu tiên khi chọn tệp (nhỏ = ưu tiên trước)
+# ---------------------------------------------------------------------
+segments:
+  active:         {source: s1_customers, take_rate: 0.30, priority: 1}
+  lapsed:         {source: s1_customers, take_rate: 0.12, priority: 2}
+  never_vertical: {source: user_profile, take_rate: 0.05, priority: 3}
+  dormant:        {source: s1_customers, take_rate: 0.05, priority: 4}
+  never_other:    {source: user_profile, take_rate: 0.015, priority: 5}
+
+# bucket "never" của playbook (common.yaml) = never_vertical + never_other
+bucket_to_segments:
+  active:  [active]
+  lapsed:  [lapsed]
+  dormant: [dormant]
+  never:   [never_vertical, never_other]
+
+# ---------------------------------------------------------------------
+# Chọn tệp & guardrail S4
+# capacity = Σ pool_seg × take_rate × usage_limit_per_user (số lượt tệp có thể "hấp thụ")
+# demand   = vc_stock × expected_rr (= expected_redeem của S3)
+# ---------------------------------------------------------------------
+selection:
+  recommended_capacity_vs_demand: 1.2   # chọn ít segment nhất (theo priority) sao cho capacity ≥ 1.2 × demand
+  narrow: "chỉ segment priority cao nhất trong eligibility"
+  broad: "mọi segment trong eligibility"
+  gps_only_for_narrow_never: true       # never_* ở phương án narrow chỉ lấy location_method = gps
+
+guardrails:
+  min_pool: 1000                        # pool < 1000 → POOL_TOO_NARROW
+  capacity_vs_demand_min: 1.0           # capacity < demand → CAPACITY_LT_DEMAND (S3 phải giảm stock)
+  pool_vs_stock_min: 1.0                # playbook warning "pool_eligible < stock"
+  min_segment_display: 100              # segment < 100 hiển thị "<100"
+  vertical_hard_filter_min_ratio: 3.0   # chỉ lọc cứng theo ngành khi pool sau lọc ≥ 3 × stock
+
+reach_score:                            # thành phần "reach" cho scoring của S3 (0–1)
+  formula: "min(1, capacity / (demand * full_score_ratio))"
+  full_score_ratio: 2.0
+
+warnings_always: [CONSENT_UNVERIFIED]

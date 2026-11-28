@@ -1,0 +1,23 @@
+objective: acquisition_new_user
+label: "Thu hút khách mới"
+aliases: ["khách mới", "tăng khách mới", "mở rộng tệp", "new user", "acquisition"]
+kpi: new_customer_redeem          # số user lần đầu (hoặc sau >180 ngày) giao dịch có voucher
+required_inputs: [industry, scale, budget]
+recommended_inputs: [aov, margin_pct, region]
+voucher_rules:
+  scope: bill
+  types: [fixed_amount, percent_with_cap]   # ưu tiên fixed: dễ hiểu với khách lạ
+  min_spend: {max_ratio_to_aov: 1.0}        # không chặn khách mới bằng min spend cao
+  effective_discount_pct: [0.15, 0.35]
+  usage_limit_per_user: 1
+  duration_days: [14, 30]
+eligibility:
+  include_buckets: [never, dormant]
+  exclude_buckets: [active, lapsed]
+  note: "Loại user đã giao dịch tại merchant trong 180 ngày (theo common.recency_buckets)"
+scoring_weights: {fit: 0.15, expected_rr: 0.30, reach: 0.25, cost_efficiency: 0.15, budget_fit: 0.05, risk: 0.10}
+warnings:
+  - when: "pool_eligible < stock"
+    message: "Tệp khách mới đủ điều kiện nhỏ hơn stock → giảm stock hoặc mở rộng khu vực"
+  - when: "effective_discount_pct > 0.35"
+    message: "Mức giảm sâu dễ hút khách săn deal, khả năng quay lại thấp"

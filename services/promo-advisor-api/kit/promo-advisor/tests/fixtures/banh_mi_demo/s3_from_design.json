@@ -1,0 +1,87 @@
+{
+  "objective": "increase_aov",
+  "options": [
+    {
+      "option_id": "P",
+      "role": "primary",
+      "voucher_type": "fixed_amount",
+      "voucher_scope": "bill",
+      "discount_pct": null,
+      "discount_amount": 6000,
+      "cap_amount": null,
+      "min_spend": 42000,
+      "effective_discount": 6000,
+      "effective_discount_pct": 0.143,
+      "vc_stock": 12924,
+      "expected_rr": 0.083,
+      "rr_basis": "dải thiết kế, n=28",
+      "usage_limit_per_user": 1,
+      "duration_days": 14,
+      "budget_share": 0.7,
+      "budget_vnd": 7000000,
+      "expected_redeems": 1073,
+      "expected_cost_vnd": 6439907,
+      "gmv_per_cost": 7.0,
+      "score": 83.6,
+      "score_parts": {
+        "fit": 0.99,
+        "expected_rr": 0.494,
+        "reach": 0.5,
+        "cost_efficiency": 1.0,
+        "budget_fit": 1.0,
+        "risk": 0.643
+      },
+      "design_key": "fixed_amount|42000|0.143",
+      "eligibility": {
+        "include_buckets": [
+          "active",
+          "lapsed",
+          "dormant",
+          "never"
+        ],
+        "exclude_buckets": []
+      }
+    },
+    {
+      "option_id": "S",
+      "role": "secondary",
+      "voucher_type": "percent_with_cap",
+      "voucher_scope": "bill",
+      "discount_pct": 0.2,
+      "discount_amount": null,
+      "cap_amount": 6000,
+      "min_spend": 42000,
+      "effective_discount": 6000,
+      "effective_discount_pct": 0.143,
+      "vc_stock": 5538,
+      "expected_rr": 0.083,
+      "rr_basis": "dải thiết kế, n=28",
+      "usage_limit_per_user": 1,
+      "duration_days": 14,
+      "budget_share": 0.3,
+      "budget_vnd": 3000000,
+      "expected_redeems": 459,
+      "expected_cost_vnd": 2759533,
+      "gmv_per_cost": 7.0,
+      "score": 80.9,
+      "score_parts": {
+        "fit": 0.9,
+        "expected_rr": 0.494,
+        "reach": 0.5,
+        "cost_efficiency": 1.0,
+        "budget_fit": 1.0,
+        "risk": 0.643
+      },
+      "design_key": "percent_with_cap|42000|0.143",
+      "eligibility": {
+        "include_buckets": [
+          "active",
+          "lapsed",
+          "dormant",
+          "never"
+        ],
+        "exclude_buckets": []
+      }
+    }
+  ]
+}

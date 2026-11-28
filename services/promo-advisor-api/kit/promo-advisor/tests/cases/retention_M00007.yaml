@@ -1,0 +1,28 @@
+id: retention_M00007
+why: Micro merchant chỉ 210 khách active → pool quá hẹp, phải cảnh báo nhưng không
+  chặn
+s1_input:
+  merchant_id: M00007
+  text: khách quen ghé thường xuyên hơn
+  budget: 2000000
+  duration_days: 30
+s1_expect:
+  mode: internal
+  objective: retention_frequency
+s3_expect:
+  note: 'S3 chưa build: dùng tests/fixtures/<id>/s3_options.json làm stand-in. Khi
+    S3 xong, so output S3 với fixture theo schemas/s3_options.schema.json'
+s4_run:
+  profile: tests/fixtures/retention_M00007/s1_profile.json
+  options: tests/fixtures/retention_M00007/s3_options.json
+  location: null
+  ages: null
+  location_note: 'mock: Hà Nội|Sóc Sơn'
+s4_expect:
+  allowed_segments:
+  - active
+  recommended_segments:
+  - active
+  warnings_include:
+  - POOL_TOO_NARROW
+  - CAPACITY_LT_DEMAND

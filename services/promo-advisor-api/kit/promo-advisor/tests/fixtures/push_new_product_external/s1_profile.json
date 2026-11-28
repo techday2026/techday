@@ -1,0 +1,110 @@
+{
+  "mode": "external",
+  "generated_at": "2026-11-26T10:00:00+07:00",
+  "merchant": {
+    "merchant_id": null,
+    "merchant_name": {
+      "value": "Tiệm Trà Gió",
+      "source": "declared"
+    },
+    "industry": {
+      "value": "fnb_cafe_tea",
+      "source": "declared"
+    },
+    "scale": {
+      "value": "micro",
+      "source": "declared"
+    },
+    "region": {
+      "value": "HCM",
+      "source": "declared"
+    },
+    "branch_count": {
+      "value": 1,
+      "source": "declared"
+    }
+  },
+  "business": {
+    "aov": {
+      "value": 45000,
+      "source": "industry_default"
+    },
+    "monthly_txn": {
+      "value": null,
+      "source": "missing"
+    },
+    "monthly_users": {
+      "value": null,
+      "source": "missing"
+    },
+    "repeat_rate_30d": {
+      "value": 0.38,
+      "source": "industry_default"
+    },
+    "margin_pct": {
+      "value": 0.6,
+      "source": "declared"
+    },
+    "peak_hours": {
+      "value": [
+        "07-09",
+        "14-17"
+      ],
+      "source": "industry_default"
+    },
+    "offpeak_hours": {
+      "value": [
+        "10-12",
+        "20-22"
+      ],
+      "source": "industry_default"
+    }
+  },
+  "customers": {
+    "active": {
+      "value": null,
+      "source": "missing"
+    },
+    "lapsed": {
+      "value": null,
+      "source": "missing"
+    },
+    "dormant": {
+      "value": null,
+      "source": "missing"
+    }
+  },
+  "products": [
+    {
+      "product_name": "Trà vải hoa hồng",
+      "product_price": 45000,
+      "product_margin_pct": 0.65,
+      "product_usp": "Vải tươi theo mùa, hoa hồng sấy tự làm",
+      "is_new": true,
+      "launch_date": "2026-12-01"
+    }
+  ],
+  "objective": {
+    "code": "push_new_product",
+    "raw_text": "quán sắp ra món trà vải mới, muốn nhiều người uống thử",
+    "match_confidence": 0.95,
+    "alternatives": []
+  },
+  "budget": {
+    "amount": 5000000,
+    "duration_days": 21
+  },
+  "completeness": {
+    "missing_required": [],
+    "missing_recommended": [
+      "aov"
+    ],
+    "filled_by_default": [
+      "aov",
+      "repeat_rate_30d",
+      "peak_hours",
+      "offpeak_hours"
+    ],
+    "profile_confidence": 0.58
+  }
+}

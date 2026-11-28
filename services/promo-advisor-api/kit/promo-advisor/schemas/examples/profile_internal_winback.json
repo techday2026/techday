@@ -1,0 +1,108 @@
+{
+  "mode": "internal",
+  "generated_at": "2026-11-26T10:00:00+07:00",
+  "merchant": {
+    "merchant_id": "M00397",
+    "merchant_name": {
+      "value": "Nhà Hàng Bống 397",
+      "source": "data"
+    },
+    "industry": {
+      "value": "fnb_restaurant",
+      "source": "data"
+    },
+    "scale": {
+      "value": "small",
+      "source": "data"
+    },
+    "region": {
+      "value": "DN",
+      "source": "data"
+    },
+    "branch_count": {
+      "value": 3,
+      "source": "data"
+    }
+  },
+  "business": {
+    "aov": {
+      "value": 114000,
+      "source": "data"
+    },
+    "monthly_txn": {
+      "value": 2316,
+      "source": "data"
+    },
+    "monthly_users": {
+      "value": 1347,
+      "source": "data"
+    },
+    "repeat_rate_30d": {
+      "value": 0.239,
+      "source": "data"
+    },
+    "margin_pct": {
+      "value": 0.4,
+      "source": "industry_default"
+    },
+    "peak_hours": {
+      "value": [
+        "11-13",
+        "18-20"
+      ],
+      "source": "industry_default"
+    },
+    "offpeak_hours": {
+      "value": [
+        "14-17",
+        "21-22"
+      ],
+      "source": "industry_default"
+    }
+  },
+  "customers": {
+    "active": {
+      "value": 1196,
+      "source": "data"
+    },
+    "lapsed": {
+      "value": 2363,
+      "source": "data"
+    },
+    "dormant": {
+      "value": 2997,
+      "source": "data"
+    }
+  },
+  "products": [],
+  "history": {
+    "campaign_count": 14,
+    "avg_rr": 0.165,
+    "avg_budget_utilization": 0.732,
+    "last_campaign_end": "2026-08-23"
+  },
+  "objective": {
+    "code": "winback",
+    "raw_text": "kéo khách cũ lâu rồi không ghé quay lại quán",
+    "match_confidence": 0.92,
+    "alternatives": [
+      "retention_frequency"
+    ]
+  },
+  "budget": {
+    "amount": 30000000,
+    "duration_days": 21
+  },
+  "completeness": {
+    "missing_required": [],
+    "missing_recommended": [
+      "margin_pct"
+    ],
+    "filled_by_default": [
+      "margin_pct",
+      "peak_hours",
+      "offpeak_hours"
+    ],
+    "profile_confidence": 0.86
+  }
+}

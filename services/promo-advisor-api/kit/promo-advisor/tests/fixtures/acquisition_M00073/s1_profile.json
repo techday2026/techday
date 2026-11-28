@@ -1,0 +1,106 @@
+{
+  "mode": "internal",
+  "generated_at": "2026-11-26T10:00:00+07:00",
+  "merchant": {
+    "merchant_id": "M00073",
+    "merchant_name": {
+      "value": "Cafe Phúc 073",
+      "source": "data"
+    },
+    "industry": {
+      "value": "fnb_cafe_tea",
+      "source": "data"
+    },
+    "scale": {
+      "value": "small",
+      "source": "data"
+    },
+    "region": {
+      "value": "HCM",
+      "source": "data"
+    },
+    "branch_count": {
+      "value": 2,
+      "source": "data"
+    }
+  },
+  "business": {
+    "aov": {
+      "value": 54000,
+      "source": "data"
+    },
+    "monthly_txn": {
+      "value": 1999,
+      "source": "data"
+    },
+    "monthly_users": {
+      "value": 991,
+      "source": "data"
+    },
+    "repeat_rate_30d": {
+      "value": 0.339,
+      "source": "data"
+    },
+    "margin_pct": {
+      "value": 0.55,
+      "source": "industry_default"
+    },
+    "peak_hours": {
+      "value": [
+        "07-09",
+        "14-17"
+      ],
+      "source": "industry_default"
+    },
+    "offpeak_hours": {
+      "value": [
+        "10-12",
+        "20-22"
+      ],
+      "source": "industry_default"
+    }
+  },
+  "customers": {
+    "active": {
+      "value": 930,
+      "source": "data"
+    },
+    "lapsed": {
+      "value": 1353,
+      "source": "data"
+    },
+    "dormant": {
+      "value": 1817,
+      "source": "data"
+    }
+  },
+  "products": [],
+  "history": {
+    "campaign_count": null,
+    "avg_rr": null,
+    "avg_budget_utilization": null,
+    "last_campaign_end": null
+  },
+  "objective": {
+    "code": "acquisition_new_user",
+    "raw_text": "muốn có thêm khách mới quanh quán",
+    "match_confidence": 0.9,
+    "alternatives": []
+  },
+  "budget": {
+    "amount": 10000000,
+    "duration_days": 21
+  },
+  "completeness": {
+    "missing_required": [],
+    "missing_recommended": [
+      "margin_pct"
+    ],
+    "filled_by_default": [
+      "margin_pct",
+      "peak_hours",
+      "offpeak_hours"
+    ],
+    "profile_confidence": 0.85
+  }
+}

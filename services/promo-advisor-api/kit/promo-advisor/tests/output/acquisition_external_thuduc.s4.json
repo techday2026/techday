@@ -1,0 +1,161 @@
+{
+  "step": "s4_target",
+  "generated_at": "2026-11-28T13:56:33+07:00",
+  "merchant_id": null,
+  "objective": "acquisition_new_user",
+  "industry": "fnb_restaurant",
+  "estimate_source": "mock",
+  "snapshot_date": "2026-11-25",
+  "location": {
+    "city": "Hồ Chí Minh",
+    "districts": [
+      "Thủ Đức",
+      "Quận 2",
+      "Quận 9"
+    ],
+    "source": "declared"
+  },
+  "demographic": null,
+  "area": {
+    "eligible": 577632,
+    "eligible_gps": 350695,
+    "vertical": 24661,
+    "verticals": [
+      "RESTAURANT",
+      "FOOD DELIVERY",
+      "FAST FOOD",
+      "MASS MERCHANT"
+    ]
+  },
+  "segments": {
+    "active": 0,
+    "lapsed": 0,
+    "dormant": 0,
+    "never_vertical": 24661,
+    "never_other": 552971
+  },
+  "options": [
+    {
+      "option_id": "A",
+      "vc_stock": 2000,
+      "expected_rr": 0.2,
+      "demand_expected_redeem_s3": 400.0,
+      "eligible_segments": [
+        "never_vertical",
+        "dormant",
+        "never_other"
+      ],
+      "targeting": {
+        "narrow": {
+          "segments": [
+            "never_vertical"
+          ],
+          "pool": 14972,
+          "capacity": 748.6,
+          "expected_redeem": 400,
+          "expected_cost": 8000000,
+          "reach_score": 0.936,
+          "segment_detail": [
+            {
+              "segment": "never_vertical",
+              "pool": 14972,
+              "take_rate": 0.05,
+              "capacity": 748.6,
+              "gps_only": true,
+              "sampled": false,
+              "segment_total": 24661
+            }
+          ]
+        },
+        "recommended": {
+          "segments": [
+            "never_vertical"
+          ],
+          "pool": 9600,
+          "capacity": 480.0,
+          "expected_redeem": 400,
+          "expected_cost": 8000000,
+          "reach_score": 0.6,
+          "segment_detail": [
+            {
+              "segment": "never_vertical",
+              "pool": 9600,
+              "take_rate": 0.05,
+              "capacity": 480.0,
+              "gps_only": false,
+              "sampled": true,
+              "segment_total": 24661
+            }
+          ]
+        },
+        "broad": {
+          "segments": [
+            "never_vertical",
+            "never_other"
+          ],
+          "pool": 577632,
+          "capacity": 9527.6,
+          "expected_redeem": 400,
+          "expected_cost": 8000000,
+          "reach_score": 1.0,
+          "segment_detail": [
+            {
+              "segment": "never_vertical",
+              "pool": 24661,
+              "take_rate": 0.05,
+              "capacity": 1233.1,
+              "gps_only": false,
+              "sampled": false,
+              "segment_total": 24661
+            },
+            {
+              "segment": "never_other",
+              "pool": 552971,
+              "take_rate": 0.015,
+              "capacity": 8294.6,
+              "gps_only": false,
+              "sampled": false,
+              "segment_total": 552971
+            }
+          ]
+        }
+      },
+      "warnings": []
+    }
+  ],
+  "warnings": [
+    {
+      "code": "CONSENT_UNVERIFIED",
+      "message": "Đang lọc is_consent = TRUE nhưng chưa xác nhận nghĩa của cột",
+      "impact": "Pool có thể lệch tới ~29%",
+      "fix": "Xác nhận với owner view USER_PROFILE",
+      "workaround": "Chạy tiếp; ghi chú trong Brief"
+    },
+    {
+      "code": "DISTRICT_MAPPED",
+      "message": "Đã map ['Thành phố Thủ Đức'] → ['Thủ Đức', 'Quận 2', 'Quận 9'] (tên quận cũ trong view)",
+      "impact": "Pool lệch nếu map sai",
+      "fix": "Người duyệt kiểm lại quận",
+      "workaround": ""
+    },
+    {
+      "code": "MOCK_SOURCE",
+      "message": "Số khu vực lấy từ aggregate theo quận (snapshot), không query trực tiếp",
+      "impact": "Không lọc được tổ hợp tiêu chí chính xác",
+      "fix": "Chạy --source bq trước khi duyệt thật",
+      "workaround": ""
+    },
+    {
+      "code": "NO_CUSTOMER_DATA",
+      "message": "S1 không có số khách theo recency (thường gặp ở mode external)",
+      "impact": "Mất segment active/lapsed/dormant → objective winback/retention không tính được pool",
+      "fix": "Merchant khai số khách, hoặc chạy mode internal",
+      "workaround": "Objective acquisition/push_new_product vẫn chạy được với segment never_*"
+    }
+  ],
+  "assumptions": [
+    "take_rate theo segment là giả định (knowledge/target.yaml)",
+    "khách của quán (active/lapsed/dormant) giả định nằm trong khu vực quán",
+    "never = user eligible khu vực − khách đã biết của quán"
+  ]
+}

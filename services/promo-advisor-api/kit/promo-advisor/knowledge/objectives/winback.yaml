@@ -1,0 +1,23 @@
+objective: winback
+label: "Kéo khách cũ quay lại"
+aliases: ["khách cũ quay lại", "khách lâu không mua", "winback", "reactivate"]
+kpi: lapsed_customer_return
+required_inputs: [industry, scale, budget]
+recommended_inputs: [aov, margin_pct, customer_recency]   # internal có sẵn từ data
+voucher_rules:
+  scope: bill
+  types: [percent_with_cap, fixed_amount]
+  min_spend: {max_ratio_to_aov: 1.0}
+  effective_discount_pct: [0.15, 0.30]      # cao hơn retention vì cần lý do để quay lại
+  usage_limit_per_user: 1
+  duration_days: [14, 21]                   # ngắn, tạo cảm giác gấp
+eligibility:
+  include_buckets: [lapsed]
+  exclude_buckets: [active, dormant, never]
+  note: "Chỉ user có giao dịch cuối cách 31–180 ngày"
+scoring_weights: {fit: 0.20, expected_rr: 0.30, reach: 0.15, cost_efficiency: 0.20, budget_fit: 0.05, risk: 0.10}
+warnings:
+  - when: "mode == external and customer_recency is missing"
+    message: "Không có dữ liệu khách cũ → không tính được pool, confidence thấp"
+  - when: "pool_eligible < stock"
+    message: "Tệp lapsed nhỏ hơn stock → giảm stock"

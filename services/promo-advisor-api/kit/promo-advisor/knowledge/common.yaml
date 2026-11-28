@@ -1,0 +1,89 @@
+# =====================================================================
+# Merchant Promotion Advisor – cấu hình dùng chung cho skill 1–3 (và 4 sau này)
+# Sửa ở đây, mọi playbook tự kế thừa. Không hardcode các ngưỡng trong code.
+# =====================================================================
+
+version: 0.1
+
+objectives:            # 6 objective giai đoạn 1 (cross-sell tạm gác)
+  - acquisition_new_user
+  - winback
+  - retention_frequency
+  - increase_aov
+  - offpeak_traffic
+  - push_new_product
+
+# ---------------------------------------------------------------------
+# Phân tệp khách theo recency tại merchant – KHÔNG chồng lấn
+# days_since_last_txn tính tại ngày chạy campaign
+# ---------------------------------------------------------------------
+recency_buckets:
+  active:   {min_days: 0,   max_days: 30}
+  lapsed:   {min_days: 31,  max_days: 180}
+  dormant:  {min_days: 181, max_days: null}   # coi như "mới" với merchant
+  never:    {note: "chưa từng giao dịch tại merchant"}
+
+# ---------------------------------------------------------------------
+# Loại voucher giai đoạn 1: chỉ discount thường
+# ---------------------------------------------------------------------
+voucher_types:
+  percent_with_cap:
+    params: [discount_pct, cap_amount, min_spend]
+  fixed_amount:
+    params: [discount_amount, min_spend]
+
+voucher_scopes: [bill, product]   # product chỉ dùng cho push_new_product
+
+# ---------------------------------------------------------------------
+# Công thức (skill 3 dùng, skill 2 dùng để chuẩn hóa benchmark)
+# ---------------------------------------------------------------------
+voucher_math:
+  effective_discount:      # giảm thực tế / lượt
+    percent_with_cap: "min(discount_pct * basket, cap_amount)"
+    fixed_amount:     "discount_amount"
+  basket:                  # giá trị giỏ dùng để tính
+    bill:    "max(aov, min_spend)"
+    product: "product_price"
+  effective_discount_pct: "effective_discount / basket"
+  expected_redeem:  "stock * expected_rr"
+  expected_cost:    "expected_redeem * effective_discount"
+  max_stock:        "floor(budget / (expected_rr * effective_discount))"
+  max_liability:    "stock * effective_discount"   # trường hợp xấu nhất RR = 100%
+
+metric_definitions:
+  redemption_rate: "VC_REDEEM / VC_STOCK"          # định nghĩa của project
+  redemption_rate_delivery: "VC_REDEEM / VC_DELIVERY"  # định nghĩa trong DMT MF – lưu ý khác nhau
+  budget_utilization: "ACTUAL_COST / PLANNED_BUDGET"
+  cost_per_redeem: "ACTUAL_COST / VC_REDEEM"
+  gmv_per_cost: "GMV / ACTUAL_COST"
+
+# ---------------------------------------------------------------------
+# Guardrail – lọc cứng TRƯỚC khi chấm điểm
+# ---------------------------------------------------------------------
+guardrails:
+  max_effective_discount_vs_margin: 0.8   # giảm thực tế ≤ 80% margin/đơn
+  min_spend_max_ratio_to_aov: 1.6         # min spend > 1.6×AOV coi là chặn khách
+  max_liability_vs_budget: 2.0            # nếu RR thực tế cao bất ngờ, tối đa vượt 2× budget → cảnh báo
+  min_stock: 50
+  duration_days: {min: 7, max: 60}
+
+# ---------------------------------------------------------------------
+# Thành phần điểm (0–1). Trọng số nằm trong từng playbook.
+# ---------------------------------------------------------------------
+score_components:
+  fit:             "Loại voucher/thiết kế khớp objective (rule-based)"
+  expected_rr:     "RR dự kiến, chuẩn hóa theo percentile trong peer group benchmark"
+  reach:           "Quy mô pool khách đủ điều kiện so với stock"
+  cost_efficiency: "1 / cost_per_redeem hoặc gmv_per_cost, chuẩn hóa theo peer"
+  budget_fit:      "Budget utilization dự kiến gần 0.9–1.0 thì điểm cao"
+  risk:            "Biên margin còn lại + độ ổn định benchmark (càng an toàn càng cao)"
+
+confidence:            # điểm tin cậy tách riêng khỏi điểm phù hợp
+  field_source_weight: {data: 1.0, declared: 0.7, industry_default: 0.4}
+  benchmark_min_sample: 30           # < ngưỡng → fallback peer group rộng hơn
+  benchmark_fallback_order:
+    - [industry, scale, objective, voucher_scope]
+    - [industry, scale, objective]
+    - [industry, objective]
+    - [industry]
+  levels: {high: 0.75, medium: 0.5}  # < 0.5 = low
