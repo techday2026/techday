@@ -4,11 +4,13 @@ benchmark / design_plan / replay are imported in-process; s4_target only has a C
 subprocess with JSON files, the same way the kit's own run_pipeline.py does.
 """
 
+import csv
 import json
 import os
 import subprocess
 import sys
 import tempfile
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -111,6 +113,68 @@ def age_groups() -> list[str]:
 
     cfg = yaml.safe_load((KIT_DIR / "knowledge" / "target.yaml").read_text("utf-8"))
     return list(cfg["demographic_share"]["age_group"])
+
+
+@lru_cache(maxsize=1)
+def catalog() -> dict[str, Any]:
+    """Choices for the UI form, read from the kit (labels, districts, mock merchants)."""
+    import yaml
+
+    knowledge = KIT_DIR / "knowledge"
+    data = KIT_DIR / "mock_data" / "output"
+    ind = yaml.safe_load((knowledge / "industry_defaults.yaml").read_text("utf-8"))
+    objectives = []
+    for f in sorted((knowledge / "objectives").glob("*.yaml")):
+        cfg = yaml.safe_load(f.read_text("utf-8"))
+        objectives.append({"code": f.stem, "label": cfg.get("label", f.stem)})
+
+    districts: dict[str, list[str]] = {}
+    with (data / "user_profile_district_agg.csv").open(encoding="utf-8") as fh:
+        for row in csv.DictReader(fh):
+            districts.setdefault(row["city"], []).append(row["district"])
+
+    with (data / "merchant_customer_recency.csv").open(encoding="utf-8") as fh:
+        with_customers = {row["merchant_id"] for row in csv.DictReader(fh)}
+    with (data / "dim_merchant.csv").open(encoding="utf-8") as fh:
+        merchants = [
+            {
+                "merchant_id": row["merchant_id"],
+                "merchant_name": row["merchant_name"],
+                "industry": row["industry"],
+                "scale": row["scale"],
+                "region": row["region"],
+                "has_customers": row["merchant_id"] in with_customers,
+            }
+            for row in csv.DictReader(fh)
+        ]
+
+    return {
+        "industries": [
+            {"code": code, "label": cfg["label"]} for code, cfg in ind["industries"].items()
+        ],
+        "scales": list(ind["scales"]),
+        "objectives": objectives,
+        "districts": {city: sorted(ds) for city, ds in districts.items()},
+        "age_groups": age_groups(),
+        "merchants": merchants,
+    }
+
+
+MOCK_DATA_DIR = KIT_DIR / "mock_data" / "output"
+
+
+@lru_cache(maxsize=1)
+def data_tables() -> dict[str, Path]:
+    """The kit's CSV tables (team's mock data) by name; the only files the data viewer may read."""
+    return {f.stem: f for f in sorted(MOCK_DATA_DIR.glob("*.csv"))}
+
+
+@lru_cache(maxsize=16)
+def read_table(name: str) -> tuple[list[str], list[list[str]]]:
+    with data_tables()[name].open(encoding="utf-8", newline="") as fh:
+        reader = csv.reader(fh)
+        columns = next(reader, [])
+        return columns, [row for row in reader]
 
 
 def system_prompt() -> str:

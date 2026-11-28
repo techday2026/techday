@@ -30,7 +30,8 @@ class _Input(BaseModel):
 
 class Product(_Input):
     product_name: str = Field(max_length=200)
-    product_price: float | None = Field(default=None, gt=0)
+    # Required: the kit's design_plan reads product["product_price"] directly.
+    product_price: float = Field(gt=0, description="giá bán VND; hỏi người dùng nếu chưa biết")
     product_margin_pct: float | None = Field(default=None, gt=0, le=1)
     product_usp: str | None = Field(default=None, max_length=300)
 
@@ -43,6 +44,14 @@ class MerchantInput(_Input):
             " HOẶC chữ tự do người dùng nói (vd 'tiệm bánh mì'), HOẶC 'overall' khi người dùng từ chối"
             " mọi gợi ý. Sau khi người dùng xác nhận ngành gợi ý: truyền mã ngành đó và"
             " industry_confirmed=true."
+        ),
+    )
+    merchant_id: str | None = Field(
+        default=None,
+        pattern=r"^M\d{5}$",
+        description=(
+            "mã merchant nội bộ (vd M00003) khi người dùng nêu; tool lấy ngành, quy mô, AOV và số"
+            " khách từ data, nên industry/scale chỉ cần giá trị tạm"
         ),
     )
     industry_confirmed: bool = Field(

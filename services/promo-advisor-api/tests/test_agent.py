@@ -499,3 +499,94 @@ def test_empty_openai_base_url_falls_back_to_default(
     monkeypatch.setenv("OPENAI_BASE_URL", "https://api.deepseek.com")
     agent = Agent(store, config=CHAT_CONFIG)
     assert str(agent.backend.client.base_url).startswith("https://api.deepseek.com")
+
+
+# --- chat history ------------------------------------------------------------------------------
+def test_turn_is_saved_to_the_transcript_and_listed(store: Store) -> None:
+    client = FakeClient(
+        [
+            ([text("Mình tính plan."), tool("t1", "design_plan", CONFIRMED)], "tool_use"),
+            ([text("Plan v1 xong.")], "end_turn"),
+        ]
+    )
+    agent = Agent(store, client=client, config=CONFIG)
+    cid = store.create_conversation("anthropic")
+    run(agent, cid, "[UI] Ưu tiên ROI. Chạy lại design_plan với preference=roi.")
+
+    transcript = store.load_transcript(cid)
+    assert [e["role"] for e in transcript] == ["user", "assistant"]
+    assert transcript[0]["text"].startswith("[UI] Ưu tiên ROI")
+    reply = transcript[1]
+    assert reply["text"] == "Mình tính plan.Plan v1 xong."
+    assert reply["trace"][0]["name"] == "design_plan" and reply["trace"][0]["ok"] is True
+    assert "1.532 lượt" in reply["trace"][0]["summary"]
+
+    store.create_conversation("anthropic")  # empty: not listed
+    listed = store.list_conversations()
+    assert [c["id"] for c in listed] == [cid]
+    assert listed[0]["title"] == "Ưu tiên ROI" and listed[0]["entries"] == 2
+
+
+def test_failed_turn_is_kept_in_the_transcript_with_its_error(store: Store) -> None:
+    client = FakeClient([([tool("t1", "design_plan", CONFIRMED)], "refusal")])
+    agent = Agent(store, client=client, config=CONFIG)
+    cid = store.create_conversation("anthropic")
+    run(
+        agent,
+        cid,
+        "Tiệm bánh mì ở Q1, 1 cửa hàng, muốn tăng giá trị đơn bằng combo bánh mì + nước,"
+        " ngân sách 10 triệu, chạy 14 ngày",
+    )
+    transcript = store.load_transcript(cid)
+    assert transcript[1]["error"]
+    assert store.load_conversation(cid)[0] == []  # model history still not saved, so a retry works
+    assert store.list_conversations()[0]["title"].endswith("…")
+
+
+def test_conversation_from_another_provider_is_refused(store: Store) -> None:
+    agent = Agent(store, client=FakeClient([]), config=CONFIG)
+    cid = store.create_conversation("openai")
+    events = run(agent, cid, "xin chào")
+    assert events[0]["type"] == "error" and "openai" in events[0]["message"]
+    assert store.load_transcript(cid) == []
+
+
+def test_old_database_gets_the_new_columns(tmp_path: Path) -> None:
+    import sqlite3
+
+    db = tmp_path / "old.db"
+    with sqlite3.connect(db) as c:
+        c.execute(
+            "CREATE TABLE conversations (id TEXT PRIMARY KEY, created_at TEXT NOT NULL,"
+            " messages TEXT NOT NULL, state TEXT NOT NULL)"
+        )
+        c.execute(
+            "INSERT INTO conversations VALUES ('old', '2026-11-27T00:00:00+00:00', '[]', '{}')"
+        )
+    store = Store(db)
+    assert store.load_transcript("old") == []
+    store.append_transcript("old", [{"role": "user", "text": "hi"}])
+    assert store.list_conversations()[0]["id"] == "old"
+
+
+def test_history_endpoints_and_draft_decision_note(http: tuple[TestClient, FakeClient]) -> None:
+    client, _ = http
+    client.post("/api/v1/auth/login", json={"password": "test-password"})
+    assert client.get("/api/v1/conversations").json() == []
+    cid = client.post("/api/v1/conversations").json()["id"]
+    res = client.post(f"/api/v1/conversations/{cid}/messages", json={"text": "chốt plan"})
+    draft = [json.loads(x) for x in res.text.splitlines() if x][-2]["state"]["draft"]
+    client.post(f"/api/v1/drafts/{draft['draft_id']}/approve", json={})
+
+    listed = client.get("/api/v1/conversations").json()
+    assert listed[0]["id"] == cid and listed[0]["title"] == "chốt plan"
+    conv = client.get(f"/api/v1/conversations/{cid}").json()
+    roles = [e["role"] for e in conv["transcript"]]
+    assert roles == ["user", "assistant", "user"]
+    assert [t["name"] for t in conv["transcript"][1]["trace"]] == [
+        "design_plan",
+        "suggest_target",
+        "create_campaign_draft",
+    ]
+    assert conv["transcript"][2]["text"] == f"Duyệt {draft['draft_id']}"
+    assert client.get("/api/v1/conversations", params={"limit": 0}).status_code == 422

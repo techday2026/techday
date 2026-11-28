@@ -6,10 +6,11 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, status
-from fastapi.responses import StreamingResponse
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, status
+from fastapi.responses import PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
+from app import kit
 from app.agent import Agent, public_state
 from app.auth import load_auth_settings, require_session
 from app.auth import router as auth_router
@@ -33,9 +34,76 @@ class DecisionRequest(BaseModel):
     note: str | None = Field(default=None, max_length=1000)
 
 
+class CodeLabel(BaseModel):
+    code: str
+    label: str
+
+
+class CatalogMerchant(BaseModel):
+    merchant_id: str
+    merchant_name: str
+    industry: str
+    scale: str
+    region: str
+    has_customers: bool
+
+
+class CatalogResponse(BaseModel):
+    industries: list[CodeLabel]
+    scales: list[str]
+    objectives: list[CodeLabel]
+    districts: dict[str, list[str]]
+    age_groups: list[str]
+    merchants: list[CatalogMerchant]
+
+
+class DataTableInfo(BaseModel):
+    name: str
+    rows: int
+
+
+class DataInfoResponse(BaseModel):
+    source: str
+    tables: list[DataTableInfo]
+
+
+class DataTableResponse(BaseModel):
+    name: str
+    columns: list[str]
+    rows: list[list[str]]
+    total: int
+    matched: int
+
+
+class TranscriptTool(BaseModel):
+    id: str
+    name: str
+    input: Any = None
+    ok: bool | None = None
+    summary: str | None = None
+    error: str | None = None
+    duration_ms: int | None = None
+
+
+class TranscriptEntry(BaseModel):
+    role: str
+    text: str = ""
+    trace: list[TranscriptTool] = []
+    error: str | None = None
+
+
 class ConversationResponse(BaseModel):
     id: str
     state: dict[str, Any]
+    transcript: list[TranscriptEntry] = []
+
+
+class ConversationSummary(BaseModel):
+    id: str
+    title: str
+    created_at: str
+    updated_at: str
+    entries: int
 
 
 def create_app(store: Store | None = None, agent: Agent | None = None) -> FastAPI:
@@ -59,17 +127,67 @@ def create_app(store: Store | None = None, agent: Agent | None = None) -> FastAP
     def ping() -> dict[str, str]:
         return {"message": "pong", "service": SERVICE_NAME}
 
+    @protected.get("/catalog", response_model=CatalogResponse)
+    def get_catalog() -> CatalogResponse:
+        # Form choices from the kit (mock merchants are simulated data, not real merchants).
+        return CatalogResponse.model_validate(kit.catalog())
+
+    # Read-only viewer over the kit's CSVs (team mock data, the same files the tools read).
+    def table_or_404(name: str) -> tuple[list[str], list[list[str]]]:
+        if name not in kit.data_tables():
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "table not found")
+        return kit.read_table(name)
+
+    @protected.get("/data", response_model=DataInfoResponse)
+    def data_info() -> DataInfoResponse:
+        return DataInfoResponse(
+            source="team_csv",
+            tables=[
+                DataTableInfo(name=n, rows=len(kit.read_table(n)[1])) for n in kit.data_tables()
+            ],
+        )
+
+    @protected.get("/data/{name}", response_model=DataTableResponse)
+    def data_table(
+        name: str,
+        q: str = Query(default="", max_length=100),
+        limit: int = Query(default=200, ge=1, le=500),
+    ) -> DataTableResponse:
+        columns, rows = table_or_404(name)
+        needle = q.strip().lower()
+        matched = [r for r in rows if any(needle in v.lower() for v in r)] if needle else rows
+        return DataTableResponse(
+            name=name, columns=columns, rows=matched[:limit], total=len(rows), matched=len(matched)
+        )
+
+    @protected.get("/data/{name}/csv", response_class=PlainTextResponse)
+    def data_csv(name: str) -> PlainTextResponse:
+        table_or_404(name)
+        return PlainTextResponse(
+            kit.data_tables()[name].read_text("utf-8"), media_type="text/csv; charset=utf-8"
+        )
+
     @protected.post("/conversations", response_model=ConversationResponse, status_code=201)
     def create_conversation() -> ConversationResponse:
-        cid = store.create_conversation()
+        cid = store.create_conversation(agent.config.provider)
         return ConversationResponse(id=cid, state=public_state(store, {}))
+
+    @protected.get("/conversations", response_model=list[ConversationSummary])
+    def list_conversations(
+        limit: int = Query(default=30, ge=1, le=100),
+    ) -> list[ConversationSummary]:
+        return [ConversationSummary(**c) for c in store.list_conversations(limit)]
 
     @protected.get("/conversations/{cid}", response_model=ConversationResponse)
     def get_conversation(cid: str) -> ConversationResponse:
         loaded = store.load_conversation(cid)
         if loaded is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "conversation not found")
-        return ConversationResponse(id=cid, state=public_state(store, loaded[1]))
+        return ConversationResponse(
+            id=cid,
+            state=public_state(store, loaded[1]),
+            transcript=store.load_transcript(cid) or [],
+        )
 
     @protected.post("/conversations/{cid}/messages")
     def post_message(cid: str, body: MessageRequest) -> StreamingResponse:
@@ -106,7 +224,12 @@ def create_app(store: Store | None = None, agent: Agent | None = None) -> FastAP
     def decide(draft_id: str, decision: str, note: str | None) -> dict[str, Any]:
         # Human-only: these endpoints are not exposed to the agent as tools.
         try:
-            return store.decide_draft(draft_id, decision, note)
+            draft = store.decide_draft(draft_id, decision, note)
+            label = "Duyệt" if decision == DRAFT_APPROVED else "Từ chối"
+            store.append_transcript(
+                draft["conversation_id"], [{"role": "user", "text": f"{label} {draft_id}"}]
+            )
+            return draft
         except DraftNotFound:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "draft not found") from None
         except DraftAlreadyDecided:

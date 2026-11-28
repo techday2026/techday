@@ -1,4 +1,7 @@
-"""SQLite storage for conversations (model history + tool state) and campaign drafts.
+"""SQLite storage for conversations (model history + tool state + UI transcript) and campaign drafts.
+
+`messages` is the model history in the LLM provider's own format; `transcript` is what the web shows
+when a conversation is reopened (user text, agent text, tool trace, errors), provider-agnostic.
 
 Sandbox only: drafts never leave this DB (no production voucher API).
 """
@@ -33,6 +36,15 @@ CREATE TABLE IF NOT EXISTS drafts (
 );
 """
 
+# Columns added after the first release; created on startup when an older DB lacks them.
+CONVERSATION_COLUMNS = {
+    "transcript": "TEXT NOT NULL DEFAULT '[]'",
+    "title": "TEXT",
+    "updated_at": "TEXT",
+    "provider": "TEXT",
+}
+TITLE_MAX = 80
+
 DRAFT_PENDING = "pending_approval"
 DRAFT_APPROVED = "approved"
 DRAFT_REJECTED = "rejected"
@@ -56,6 +68,10 @@ class Store:
         self.db_path = db_path
         with self._conn() as c:
             c.executescript(SCHEMA)
+            have = {r["name"] for r in c.execute("PRAGMA table_info(conversations)")}
+            for name, ddl in CONVERSATION_COLUMNS.items():
+                if name not in have:
+                    c.execute(f"ALTER TABLE conversations ADD COLUMN {name} {ddl}")
 
     @contextmanager
     def _conn(self) -> Iterator[sqlite3.Connection]:
@@ -68,14 +84,64 @@ class Store:
             conn.close()
 
     # conversations -------------------------------------------------------
-    def create_conversation(self) -> str:
+    def create_conversation(self, provider: str | None = None) -> str:
         cid = uuid.uuid4().hex
+        now = now_iso()
         with self._conn() as c:
             c.execute(
-                "INSERT INTO conversations (id, created_at, messages, state) VALUES (?, ?, ?, ?)",
-                (cid, now_iso(), "[]", "{}"),
+                "INSERT INTO conversations (id, created_at, updated_at, messages, state, provider)"
+                " VALUES (?, ?, ?, ?, ?, ?)",
+                (cid, now, now, "[]", "{}", provider),
             )
         return cid
+
+    def conversation_provider(self, cid: str) -> str | None:
+        with self._conn() as c:
+            row = c.execute("SELECT provider FROM conversations WHERE id = ?", (cid,)).fetchone()
+        return row["provider"] if row else None
+
+    def load_transcript(self, cid: str) -> list[dict[str, Any]] | None:
+        with self._conn() as c:
+            row = c.execute("SELECT transcript FROM conversations WHERE id = ?", (cid,)).fetchone()
+        return None if row is None else json.loads(row["transcript"])
+
+    def append_transcript(self, cid: str, entries: list[dict[str, Any]]) -> None:
+        """Adds UI entries; the first user entry also names the conversation."""
+        with self._conn() as c:
+            row = c.execute(
+                "SELECT transcript, title FROM conversations WHERE id = ?", (cid,)
+            ).fetchone()
+            if row is None:
+                return
+            transcript = json.loads(row["transcript"]) + entries
+            title = row["title"] or next(
+                (_title(e["text"]) for e in entries if e.get("role") == "user" and e.get("text")),
+                None,
+            )
+            c.execute(
+                "UPDATE conversations SET transcript = ?, title = ?, updated_at = ? WHERE id = ?",
+                (json.dumps(transcript, ensure_ascii=False), title, now_iso(), cid),
+            )
+
+    def list_conversations(self, limit: int = 30) -> list[dict[str, Any]]:
+        """Conversations with at least one turn, most recently used first."""
+        with self._conn() as c:
+            rows = c.execute(
+                "SELECT id, title, created_at, updated_at, json_array_length(transcript) AS entries"
+                " FROM conversations WHERE json_array_length(transcript) > 0"
+                " ORDER BY COALESCE(updated_at, created_at) DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+        return [
+            {
+                "id": r["id"],
+                "title": r["title"] or "Phiên không tên",
+                "created_at": r["created_at"],
+                "updated_at": r["updated_at"] or r["created_at"],
+                "entries": r["entries"],
+            }
+            for r in rows
+        ]
 
     def load_conversation(self, cid: str) -> tuple[list[dict[str, Any]], dict[str, Any]] | None:
         with self._conn() as c:
@@ -147,6 +213,16 @@ class Store:
                     raise DraftNotFound(draft_id)
                 raise DraftAlreadyDecided(draft_id)
         return self.get_draft(draft_id)
+
+
+def _title(text: str) -> str:
+    """'[UI] ...' button text keeps only its first sentence; long text is cut on a word."""
+    t = text.removeprefix("[UI]").strip()
+    if text.startswith("[UI]"):
+        t = t.split(". ")[0]
+    if len(t) <= TITLE_MAX:
+        return t
+    return t[:TITLE_MAX].rsplit(" ", 1)[0] + "…"
 
 
 def _draft_row(row: sqlite3.Row) -> dict[str, Any]:

@@ -110,3 +110,91 @@ def test_bad_input_is_a_tool_error(runner: ToolRunner, name: str, args: dict, me
 def test_kit_input_error_is_a_tool_error(runner: ToolRunner) -> None:
     with pytest.raises(ToolError, match="products"):
         runner.run("design_plan", {**CONFIRMED, "objective": "push_new_product"})
+
+
+def test_catalog_endpoint_lists_kit_choices(monkeypatch) -> None:
+    from fastapi.testclient import TestClient
+
+    from app import auth
+    from app.main import create_app
+
+    monkeypatch.setattr(auth, "FAILED_LOGIN_DELAY_SECONDS", 0)
+    client = TestClient(create_app())
+    assert client.get("/api/v1/catalog").status_code == 401
+    client.post("/api/v1/auth/login", json={"password": "test-password"})
+    body = client.get("/api/v1/catalog").json()
+    assert {i["code"] for i in body["industries"]} >= {"fnb_restaurant", "fnb_cafe_tea"}
+    assert len(body["objectives"]) == 6
+    assert "Quận 1" in body["districts"]["Hồ Chí Minh"]
+    assert body["age_groups"] and body["merchants"][0]["merchant_id"].startswith("M")
+
+
+def test_merchant_id_runs_internal_mode(tmp_path) -> None:
+    from app.store import Store
+    from app.tools import ToolRunner
+
+    store = Store(tmp_path / "t.db")
+    cid = store.create_conversation()
+    runner = ToolRunner(store, cid, {})
+    out = runner.run(
+        "get_industry_benchmark",
+        {
+            "merchant_id": "M00003",
+            "industry": "overall",
+            "scale": "small",
+            "objective": "winback",
+            "budget": 20_000_000,
+            "days": 21,
+        },
+    )
+    assert out["profile"]["mode"] == "internal"
+    assert out["profile"]["merchant"]["merchant_name"]["source"] == "data"
+
+
+def test_product_requires_price(tmp_path) -> None:
+    from app.store import Store
+    from app.tools import ToolError, ToolRunner
+
+    store = Store(tmp_path / "t.db")
+    runner = ToolRunner(store, store.create_conversation(), {})
+    with pytest.raises(ToolError, match="product_price"):
+        runner.run(
+            "design_plan",
+            {
+                "industry": "fnb_restaurant",
+                "industry_confirmed": True,
+                "scale": "micro",
+                "objective": "push_new_product",
+                "budget": 10_000_000,
+                "products": [{"product_name": "Bánh mì gà"}],
+            },
+        )
+
+
+def test_data_viewer_reads_only_kit_tables(monkeypatch) -> None:
+    from fastapi.testclient import TestClient
+
+    from app import auth
+    from app.main import create_app
+
+    monkeypatch.setattr(auth, "FAILED_LOGIN_DELAY_SECONDS", 0)
+    client = TestClient(create_app())
+    assert client.get("/api/v1/data").status_code == 401
+    client.post("/api/v1/auth/login", json={"password": "test-password"})
+
+    info = client.get("/api/v1/data").json()
+    counts = {t["name"]: t["rows"] for t in info["tables"]}
+    assert info["source"] == "team_csv"
+    assert counts["dim_merchant"] == 400 and counts["campaign_history"] == 3000
+
+    page = client.get("/api/v1/data/dim_merchant", params={"q": "M00003"}).json()
+    assert page["matched"] == 1 and page["total"] == 400
+    assert page["rows"][0][page["columns"].index("merchant_id")] == "M00003"
+    assert len(client.get("/api/v1/data/campaign_history").json()["rows"]) == 200
+
+    csv_res = client.get("/api/v1/data/dim_merchant/csv")
+    assert csv_res.headers["content-type"].startswith("text/csv")
+    assert csv_res.text.startswith("merchant_id,")
+    for bad in ("../../app/main", "nope", "..%2F..%2Fpyproject"):
+        assert client.get(f"/api/v1/data/{bad}").status_code == 404
+    assert client.get("/api/v1/data/dim_merchant", params={"limit": 0}).status_code == 422

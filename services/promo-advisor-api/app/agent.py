@@ -35,7 +35,10 @@ APP_INSTRUCTIONS = """
 # Ghi chú của app (web)
 
 - UI có Plan panel, panel Tệp khách, replay và bản nháp: chúng tự hiển thị đầy đủ output tool. Trong chat
-  chỉ viết phần kết luận, giải thích ngắn và câu hỏi tiếp theo; không chép lại toàn bộ bảng số.
+  chỉ viết phần kết luận, giải thích ngắn và câu hỏi tiếp theo (khoảng 10 dòng). KHÔNG kẻ bảng markdown và
+  không chép lại bảng số: chỉ nêu vài con số chính.
+- Dưới mỗi câu trả lời, UI tự hiện nút "Bạn quyết" (ưu tiên ROI/tăng trưởng, ngân sách -30%, so sánh,
+  replay, chốt plan; chọn ngành; áp dụng đề xuất sau replay). Không liệt kê lại các lựa chọn đó thành menu.
 - Mỗi câu trả lời kết thúc bằng một dòng "**Bạn quyết:** ..." nêu việc người dùng cần quyết tiếp.
 - Server giữ plan / tệp / replay mới nhất: suggest_target và create_campaign_draft tự lấy plan mới nhất.
 - Khi industry_resolution.status = "suggested": dừng lại hỏi xác nhận ngành, chưa gọi design_plan.
@@ -93,6 +96,26 @@ def summarize(name: str, out: dict[str, Any]) -> str:
     return "ok"
 
 
+def _record(reply: dict[str, Any], event: dict[str, Any]) -> None:
+    """Builds the transcript entry the web shows when the conversation is reopened."""
+    kind = event.get("type")
+    if kind == "text":
+        reply["text"] += event["text"]
+    elif kind == "tool_start":
+        reply["trace"].append({"id": event["id"], "name": event["name"], "input": event["input"]})
+    elif kind == "tool_end":
+        for t in reply["trace"]:
+            if t["id"] == event["id"]:
+                t.update(
+                    ok=event["ok"],
+                    summary=event.get("summary"),
+                    error=event.get("error"),
+                    duration_ms=event.get("duration_ms"),
+                )
+    elif kind == "error":
+        reply["error"] = event["message"]
+
+
 class Agent:
     def __init__(self, store: Store, client: Any | None = None, config: AgentConfig | None = None):
         self.store = store
@@ -114,7 +137,21 @@ class Agent:
             yield {"type": "done"}
             return
         try:
-            yield from self._turn(cid, text)
+            provider = self.store.conversation_provider(cid)
+            if provider and provider != self.config.provider:
+                # History is stored in the provider's own wire format; it cannot be replayed to another.
+                yield {
+                    "type": "error",
+                    "message": f"Phiên này tạo bằng {provider}; server đang dùng"
+                    f" {self.config.provider}. Mở phiên mới để chat tiếp.",
+                }
+                yield {"type": "done"}
+                return
+            reply: dict[str, Any] = {"role": "assistant", "text": "", "trace": []}
+            for event in self._turn(cid, text):
+                _record(reply, event)
+                yield event
+            self.store.append_transcript(cid, [{"role": "user", "text": text}, reply])
         finally:
             lock.release()
 
