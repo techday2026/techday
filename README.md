@@ -1,85 +1,140 @@
-# Shopee AI On-Call Agent - ShopOps
+# Merchant Promotion Advisor
 
-**An AI-powered operations agent that proactively detects, diagnoses, and resolves business-critical issues for Shopee sellers via Telegram.**
+Trợ lý AI giúp chủ quán thiết kế chương trình khuyến mãi: chọn ưu đãi, xác định nhóm khách, ước tính hiệu quả và theo dõi chương trình sau khi duyệt.
 
-## 1. Problem
+Ứng dụng gồm giao diện React và API FastAPI, sử dụng bộ công cụ Promo Advisor v3.2. Agent đưa ra phân tích và đề xuất; người dùng duyệt kế hoạch và quyết định áp dụng thay đổi.
 
-Shopee sellers manually monitor daily operations through Seller Center. While the platform provides operational data, sellers still need to identify problems, determine root causes, and take corrective actions themselves.
+> Đây là bản demo. Số liệu hiệu quả chương trình được mô phỏng; tùy chọn dùng giao dịch MoMo chưa kết nối tới API giao dịch thực tế. Doanh thu tuần do người dùng tự nhập.
 
-This reactive workflow leads to delayed responses, profit leakage, operational inefficiencies, and account-health risks.
+## Luồng sử dụng
 
-## 2. Target Users
+1. **Lập kế hoạch:** mô tả quán, mục tiêu, ngân sách và thời gian qua Chat hoặc form đầu vào.
+2. **Chọn ưu đãi và đối tượng:** xem phương án voucher, ước tính chi phí và chọn nhóm khách phù hợp.
+3. **Gửi duyệt:** tạo bản nháp để người dùng duyệt hoặc từ chối. Agent không tự duyệt.
+4. **Theo dõi:** xem ngân sách đã dùng, lượt dùng voucher theo ngày/giờ và hiệu quả theo nhóm khách.
+5. **Điều chỉnh:** xem đề xuất hoặc ước tính thay đổi, sau đó chủ động áp dụng, tạm dừng, tiếp tục hay kết thúc chương trình.
 
-- **Primary:** Small and medium Shopee sellers in Vietnam, processing 20–500 orders/day with teams of 1–5 people and limited operational or analytical resources.
-- **Secondary:** E-commerce agencies managing multiple Shopee shops.
+## Tính năng
 
-## 3. Solution
+- **Chat và kế hoạch:** lưu lịch sử phiên, hỗ trợ Anthropic hoặc OpenAI; có chế độ Chủ quán và Nội bộ.
+- **Quản lý chương trình:** tìm kiếm, lọc trạng thái, xem bản nháp và chương trình đã duyệt. Danh sách ở `/campaigns`, chi tiết ở `/campaigns/:draftId`.
+- **Mô phỏng riêng từng chương trình:** giữ snapshot kế hoạch khi duyệt, tính theo ngân sách, voucher, đối tượng và thời hạn. Điều chỉnh chỉ ảnh hưởng những ngày sau, giữ nguyên số liệu lịch sử.
+- **Dữ liệu bổ sung:** chọn kịch bản mô phỏng trong chế độ Nội bộ, khai báo quyền dùng dữ liệu giao dịch và lưu doanh thu theo tuần.
+- **Chỉnh kế hoạch:** tạo phiên mới từ chương trình có sẵn; kế hoạch gửi duyệt lại có mã bản nháp mới, chương trình gốc giữ nguyên.
+- **Cấu hình:** chỉnh các luật được cho phép, xem lịch sử và khôi phục mặc định; xem, tải, nhập CSV và khôi phục dữ liệu kit tại `/config`.
 
-A **Telegram-first AI operations agent** that continuously monitors shop performance, identifies actionable issues, recommends solutions, executes seller-approved actions, and verifies outcomes.
+## Kiến trúc
 
-**Core Loop: Detect → Classify → Plan → Approve → Execute → Verify → Learn**
+```mermaid
+flowchart LR
+    Browser[Trình duyệt] --> Web[React / Vite hoặc nginx]
+    Web -->|/api/ cùng origin| API[FastAPI]
+    API --> LLM[Anthropic / OpenAI]
+    API --> Kit[Promo Advisor kit v3.2]
+    API --> DB[(PostgreSQL)]
+```
 
-### 1. Detect — Proactive Monitoring
-Continuously analyze shop data to detect operational and financial anomalies:
+PostgreSQL lưu phiên chat, bản nháp, trạng thái chương trình, cấu hình và dữ liệu kit. Migrations chạy khi API khởi động. API bọc các công cụ của kit và tạo dữ liệu mô phỏng; cấu hình tùy chỉnh được áp dụng vào bản kit runtime riêng.
 
-- **Customer Experience:** Negative review spikes, recurring complaints, increasing return rates.
-- **Profitability:** Loss-making vouchers, abnormal fees, payout discrepancies.
-- **Account Health:** Penalty points, cancellation spikes, late-shipment and SLA risks.
-- **Inventory:** Low-stock or out-of-stock products with high demand.
+| Thành phần | Thư mục | Công nghệ | Cổng |
+|---|---|---|---|
+| Web | [`services/promo-advisor-web`](services/promo-advisor-web/) | React, TypeScript, Vite; nginx khi deploy | Local `5173`, container `80` |
+| API | [`services/promo-advisor-api`](services/promo-advisor-api/) | Python, FastAPI, psycopg | `8000` |
+| Kit | [`services/promo-advisor-api/kit/promo-advisor`](services/promo-advisor-api/kit/promo-advisor/) | Knowledge YAML, công cụ và dữ liệu mẫu | — |
+| Migrations | [`services/promo-advisor-api/migrations`](services/promo-advisor-api/migrations/) | SQL có đánh số phiên bản | — |
 
-### 2. Classify — Root-Cause Analysis
-Correlate related signals into a single actionable incident.
+## Chạy local
 
-Each incident includes:
-- Issue summary and probable root cause.
-- Supporting evidence and affected products/orders.
-- Severity, urgency, and estimated business impact.
+### Yêu cầu
 
-*Example: Multiple complaints about tight-fitting shirts → "Product sizing runs small."*
+- Python **3.14**, Node.js **24**, npm và `make`.
+- PostgreSQL đang chạy, với một database dành cho ứng dụng.
+- API key của nhà cung cấp LLM đã chọn để dùng Chat.
 
-### 3. Plan — Action Recommendations
-Generate 2–3 actionable recommendations delivered through Telegram.
+### 1. API
 
-Each recommendation specifies:
-- Expected impact and estimated cost.
-- Potential risks and reversibility.
-- Required permissions and execution scope.
+Từ thư mục gốc repo:
 
-### 4. Approve — Human-in-the-Loop
-Sellers review recommendations and approve, reject, or modify actions directly through Telegram.
+```bash
+cd services/promo-advisor-api
+make install
+cp -n .env.example .env
+```
 
-### 5. Execute — Controlled Automation
-Execute approved actions using Shopee APIs or a mock server, subject to integration capabilities and permissions.
+Điền cấu hình trong `.env`:
 
-Maintain execution logs, enforce safety checks, and support rollback where technically feasible.
+| Biến | Cách dùng |
+|---|---|
+| `DATABASE_URL` | Bắt buộc. URL database đã tạo, dạng `postgresql://<user>:<password>@localhost:5432/promo_advisor`. |
+| `APP_PASSWORD` | Mật khẩu đăng nhập dùng chung của bản demo; thay giá trị mẫu. |
+| `SESSION_SECRET` | Tùy chọn, ít nhất 32 ký tự. Giữ cố định để phiên đăng nhập còn hiệu lực sau khi khởi động lại. |
+| `COOKIE_SECURE` | `false` khi chạy HTTP local; dùng `true` trên HTTPS. |
+| `LLM_PROVIDER` | `anthropic` hoặc `openai`. |
+| `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` | Điền key tương ứng với nhà cung cấp đã chọn. |
 
-### 6. Verify — Outcome Monitoring
-Automatically track predefined success metrics after execution.
+Các tùy chọn model và API tương thích được mô tả trong [`.env.example` của API](services/promo-advisor-api/.env.example). Khi đổi nhà cung cấp LLM, bắt đầu phiên chat mới.
 
-Compare outcomes against baseline performance to determine whether the action resolved the issue or requires further intervention.
+```bash
+make run
+```
 
-### 7. Learn — Progressive Autonomy
-Adapt recommendations and automation permissions using historical outcomes, seller feedback, and demonstrated reliability.
+API chạy tại `http://localhost:8000`; kiểm tra bằng `GET /health`. Lệnh `make run` tự nạp `.env`, và API tự áp dụng migrations khi kết nối database.
 
-**Trust Levels:**
-1. **Advisory:** Recommend actions; require seller approval.
-2. **Supervised Automation:** Auto-execute approved action types with notifications and rollback when available.
-3. **Autonomous:** Execute low-risk, pre-authorized actions without requiring individual approval or routine notifications.
+### 2. Web
 
-## 4. Value Proposition
+Mở terminal khác, từ thư mục gốc repo:
 
-**From reactive dashboards to proactive, closed-loop operations.**
+```bash
+cd services/promo-advisor-web
+npm ci
+npm run dev
+```
 
-- **Prevent Profit Leakage:** Detect financial losses and operational anomalies early.
-- **Protect Account Health:** Identify compliance, fulfillment, and penalty risks before escalation.
-- **Reduce Manual Work:** Automate monitoring, diagnosis, and repetitive operational tasks.
-- **Accelerate Decision-Making:** Deliver evidence-based recommendations through Telegram.
-- **Build Trustworthy Automation:** Increase autonomy gradually through measurable results and seller-defined controls.
+Mở **http://localhost:5173/** và đăng nhập bằng `APP_PASSWORD`.
 
-## 5. Key Differentiator
+Vite chuyển tiếp `/api/` tới `http://localhost:8000`. Để `VITE_API_BASE_URL` trống; cấu hình mặc định không cần frontend gọi trực tiếp sang domain API.
 
-Unlike traditional dashboards and alerting tools, the Shopee AI On-Call Agent provides **end-to-end incident management**:
+## Kiểm thử
 
-**Monitoring → Diagnosis → Decision Support → Execution → Outcome Verification → Continuous Improvement**
+**API:** tạo database kiểm thử riêng có tên chứa `test`, rồi đặt `TEST_DATABASE_URL` trong môi trường hoặc `.env` của API. Pytest xóa các bảng của database này khi chạy; không trỏ vào database ứng dụng.
 
-The goal is not merely to notify sellers when something goes wrong, but to **help resolve the issue, verify the result, and progressively automate recurring decisions.**
+```bash
+cd services/promo-advisor-api
+make lint
+make test
+```
+
+**Web:**
+
+```bash
+cd services/promo-advisor-web
+npm run lint
+npm test
+npm run build
+```
+
+CI gọi `make ci` cho từng service có thay đổi. Target API `make ci` dành cho GitHub runner: nó khởi động PostgreSQL bằng `sudo` và tạo database test. Với local, dùng `make test` cùng database kiểm thử đã chuẩn bị.
+
+## Triển khai
+
+Repo dùng GitHub Actions để build image lên GHCR và deploy tới CapRover.
+
+- Mở PR/MR từ feature branch vào `develop`; CI chạy cho các service có thay đổi.
+- Comment `/deploy` trên PR để triển khai bản thử lên môi trường dev, hoặc `/deploy <service>` để chọn service.
+- Merge vào `develop` triển khai các service thay đổi lên dev; merge vào `main` triển khai lên production.
+- Thiết lập biến môi trường runtime trong CapRover App Configs. Không commit `.env`, API key hay token triển khai.
+
+Cấu hình kết nối khi deploy:
+
+- **API:** đặt `DATABASE_URL` trỏ tới PostgreSQL qua hostname nội bộ `srv-captain--<postgres-app>:5432`, cùng mật khẩu đăng nhập, session secret và API key LLM.
+- **Web:** đặt `API_URL=http://srv-captain--<api-app>:8000`, ví dụ dev là `http://srv-captain--promo-advisor-api-dev:8000`. Browser vẫn gọi `/api/` cùng origin qua nginx; để `VITE_API_BASE_URL` trống.
+- **GitHub:** dùng environment `codex-sea-dev` / `codex-sea-prod`, `CAPROVER_SERVER` và secrets `<SVC>_<DEV|PROD>_APP_NAME`, `<SVC>_<DEV|PROD>_CAPROVER_TOKEN`. Ví dụ tiền tố API là `PROMO_ADVISOR_API`.
+
+## Làm việc với repo
+
+- [`AGENTS.md`](AGENTS.md): quy ước monorepo, commit và deploy.
+- [`services/promo-advisor-api/AGENTS.md`](services/promo-advisor-api/AGENTS.md): kiến trúc agent, lưu trữ, công cụ và migrations.
+- [`services/promo-advisor-web/AGENTS.md`](services/promo-advisor-web/AGENTS.md): quy ước frontend và lệnh kiểm tra.
+- [`services/promo-advisor-web/DESIGN-notion.md`](services/promo-advisor-web/DESIGN-notion.md): định hướng giao diện.
+- [`template/`](template/) và [`scripts/new-service.sh`](scripts/new-service.sh): tạo service mới.
+- [`.github/workflows/`](.github/workflows/): CI và triển khai dùng chung.

@@ -1,4 +1,5 @@
 import Link from './Link'
+import LandingWalkthrough from './LandingWalkthrough'
 import { ROUTES } from './router'
 
 type Props = { authenticated: boolean }
@@ -62,76 +63,6 @@ function TraceCard() {
   )
 }
 
-function AppFrame() {
-  return (
-    <div className="frame app-frame" aria-hidden="true">
-      <div className="frame-bar">
-        <span>Kế hoạch tăng giá trị đơn hàng</span>
-        <span className="badge strong">Dữ liệu mô phỏng</span>
-      </div>
-      <div className="app-body">
-        <div className="app-chat">
-          <div className="m user">
-            Tiệm bánh mì Quận 1, ngân sách 10 triệu, chạy 14 ngày. Tôi muốn tăng giá trị đơn hàng.
-          </div>
-          <div className="m agent">
-            Đề xuất giảm 8.000đ cho đơn từ 96.000đ. Bạn có thể chỉnh ưu đãi và khách nhận trước khi duyệt.
-          </div>
-          <div className="m user">Ưu tiên ROI</div>
-        </div>
-        <div className="app-plan">
-          <div className="vouchers">
-            <div className="v primary">
-              <span className="ticket">-8k</span>
-              <div>
-                <b>Voucher chính · 70%</b>
-                <span>đơn từ 96.000đ</span>
-              </div>
-              <span className="score">85</span>
-            </div>
-            <div className="v">
-              <span className="ticket sec">-13k</span>
-              <div>
-                <b>Voucher phụ · 30%</b>
-                <span>đơn từ 96.000đ</span>
-              </div>
-              <span className="score">83</span>
-            </div>
-          </div>
-          <div className="sets-mock">
-            <div>
-              <small>Hẹp</small>
-              <b>4.700</b>
-            </div>
-            <div className="on">
-              <small>Đề xuất</small>
-              <b>47.700</b>
-            </div>
-            <div>
-              <small>Rộng</small>
-              <b>128.400</b>
-            </div>
-          </div>
-          <div className="totals">
-            <div>
-              <small>Lượt dùng</small>
-              <b>1.016</b>
-            </div>
-            <div>
-              <small>Chi phí dự kiến</small>
-              <b>9,2 tr / 10 tr</b>
-            </div>
-            <div>
-              <small>Bản nháp</small>
-              <b className="pending">Chờ bạn duyệt</b>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
 function Landing({ authenticated }: Props) {
   const start = authenticated ? ROUTES.chat : ROUTES.login
   const startLabel = 'Bắt đầu lập kế hoạch'
@@ -151,7 +82,7 @@ function Landing({ authenticated }: Props) {
                   {startLabel}
                 </Link>
                 <a href="#phien-mau" className="btn btn-ghost btn-lg">
-                  Xem phiên mẫu
+                  Xem các bước
                 </a>
               </div>
             </div>
@@ -161,8 +92,9 @@ function Landing({ authenticated }: Props) {
 
         <section className="l-section" id="phien-mau" aria-labelledby="phien-mau-h">
           <div className="l-wrap">
-            <h2 id="phien-mau-h">Một kế hoạch mẫu</h2>
-            <AppFrame />
+            <h2 id="phien-mau-h">Từ ý tưởng đến chương trình đang chạy</h2>
+            <p className="section-lead">Thử đi qua 5 bước với một tiệm bánh mì: từ thông tin bạn nhập đến màn hình theo dõi hiệu quả.</p>
+            <LandingWalkthrough />
           </div>
         </section>
 
