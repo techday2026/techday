@@ -18,7 +18,7 @@ import time
 from collections.abc import Iterator
 from typing import Any
 
-from app import kit
+from app import campaign, kit, knowledge
 from app.llm import AgentConfig, RetryTurn, make_backend
 from app.store import Store
 from app.tools import ToolError, ToolRunner, tool_definitions
@@ -34,17 +34,22 @@ APP_INSTRUCTIONS = """
 ---
 # Ghi chú của app (web)
 
-- UI có Plan panel, panel Tệp khách, replay và bản nháp: chúng tự hiển thị đầy đủ output tool. Trong chat
-  chỉ viết phần kết luận, giải thích ngắn và câu hỏi tiếp theo (khoảng 10 dòng). KHÔNG kẻ bảng markdown và
-  không chép lại bảng số: chỉ nêu vài con số chính.
-- Dưới mỗi câu trả lời, UI tự hiện nút "Bạn quyết" (ưu tiên ROI/tăng trưởng, ngân sách -30%, so sánh,
-  replay, chốt plan; chọn ngành; áp dụng đề xuất sau replay). Không liệt kê lại các lựa chọn đó thành menu.
-- Mỗi câu trả lời kết thúc bằng một dòng "**Bạn quyết:** ..." nêu việc người dùng cần quyết tiếp.
+- UI có Plan panel, panel Tệp khách, replay, theo dõi chương trình và bản nháp: chúng tự hiển thị đầy đủ
+  output tool. Trong chat theo "Cách trình bày" (chế độ Chủ quán): tối đa 3 câu, KHÔNG kẻ bảng markdown, không
+  chép lại bảng số, không từ chuyên môn, không mã cảnh báo.
+- Dưới mỗi câu trả lời, UI tự hiện nút "Bạn quyết" (ưu tiên, ngân sách -30%, so sánh, chạy thử, chốt plan;
+  chọn ngành; áp dụng đề xuất). Không liệt kê lại các lựa chọn đó thành menu.
+- Mỗi câu trả lời kết thúc bằng một dòng "**Bước tiếp theo:** ..." nêu việc người dùng cần làm tiếp.
+- Bảng Hiện tại / Sau khi chỉnh của estimate_campaign_change do UI hiện; trong chat chỉ nêu chênh lệch chính
+  và hỏi người dùng có áp dụng không. Áp dụng chỉnh do người bấm trên UI, agent không tự áp dụng.
 - Server giữ plan / tệp / replay mới nhất: suggest_target và create_campaign_draft tự lấy plan mới nhất.
 - Khi industry_resolution.status = "suggested": dừng lại hỏi xác nhận ngành, chưa gọi design_plan.
 - Duyệt / từ chối bản nháp chỉ do người bấm nút trên UI. Nếu người dùng nhờ bạn duyệt, nói rõ là bạn không
   duyệt được.
+- Không nhắc "dữ liệu mô phỏng" / "mock" trong câu trả lời: UI không hiện nhãn này.
 - Tin nhắn có tiền tố "[UI]" là thao tác người dùng bấm trên giao diện (chọn tệp, áp dụng đề xuất, ...).
+- Sau khi người duyệt bản nháp, app chạy chương trình mô phỏng REPLAY_BM_01 (màn hình Chương trình). Trạng
+  thái và các chỉnh người đã áp dụng nằm ở state "campaign"; monitor_campaign tự bỏ qua hành động đã áp dụng.
 """
 
 
@@ -65,6 +70,9 @@ def public_state(store: Store, state: dict[str, Any]) -> dict[str, Any]:
         "target": state.get("target"),
         "target_stale": state.get("target_stale", False),
         "replay": state.get("replay"),
+        "monitor": state.get("monitor"),
+        "estimate": state.get("estimate"),
+        "campaign": campaign.public(campaign.get(state)),
         "draft": draft,
     }
 
@@ -89,6 +97,15 @@ def summarize(name: str, out: dict[str, Any]) -> str:
         if name == "fetch_campaign_performance":
             f = out["forecast_vs_actual"]
             return f"ngày {out['through_day']}: {f['redeems_actual']} / {f['redeems_forecast']} ({f['delta_pct']}%)"
+        if name == "monitor_campaign":
+            keys = ", ".join(x["key"] for x in out["suggestions"]) or "không có"
+            return f"ngày {out['day']}: đề xuất {keys}"
+        if name == "estimate_campaign_change":
+            b, a = out["before"], out["after"]
+            return (
+                f"lượt cả kỳ {b['total_redeems']:,} → {a['total_redeems']:,} ·"
+                f" chi phí {b['total_cost_vnd']:,}đ → {a['total_cost_vnd']:,}đ"
+            ).replace(",", ".")
         if name == "create_campaign_draft":
             return f"{out['draft_id']} · {out['status']}"
     except KeyError, TypeError, IndexError:
@@ -163,6 +180,9 @@ class Agent:
             return
         history, state = loaded
         backend = self.backend
+        # Rules edited on the Cấu hình page: rewrite the runtime knowledge, refresh the prompt.
+        if knowledge.ensure_current(self.store):
+            backend.system = kit.system_prompt() + APP_INSTRUCTIONS
         messages = [*history, backend.user_message(text)]
         runner = ToolRunner(self.store, cid, state)
 

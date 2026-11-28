@@ -12,6 +12,7 @@ from app import auth
 from app.agent import Agent, AgentConfig
 from app.main import create_app
 from app.store import Store
+from tests.conftest import make_store
 
 CONFIRMED = {
     "industry": "fnb_restaurant",
@@ -74,7 +75,7 @@ CONFIG = AgentConfig(model="claude-opus-5-5", effort="medium", use_fallbacks=Tru
 
 @pytest.fixture
 def store(tmp_path: Path) -> Store:
-    return Store(tmp_path / "t.db")
+    return make_store(tmp_path)
 
 
 def run(agent: Agent, cid: str, msg: str) -> list[dict[str, Any]]:
@@ -551,22 +552,32 @@ def test_conversation_from_another_provider_is_refused(store: Store) -> None:
     assert store.load_transcript(cid) == []
 
 
-def test_old_database_gets_the_new_columns(tmp_path: Path) -> None:
-    import sqlite3
+def test_migrations_upgrade_an_old_database_and_run_once() -> None:
+    import psycopg
 
-    db = tmp_path / "old.db"
-    with sqlite3.connect(db) as c:
-        c.execute(
+    from app.store import migration_files
+    from tests.conftest import TEST_URL, make_store, reset_db
+
+    # a database from before migrations: conversations without the later columns
+    reset_db()
+    with psycopg.connect(TEST_URL, autocommit=True) as conn:
+        conn.execute(
             "CREATE TABLE conversations (id TEXT PRIMARY KEY, created_at TEXT NOT NULL,"
-            " messages TEXT NOT NULL, state TEXT NOT NULL)"
+            " messages JSONB NOT NULL, state JSONB NOT NULL)"
         )
-        c.execute(
+        conn.execute(
             "INSERT INTO conversations VALUES ('old', '2026-11-27T00:00:00+00:00', '[]', '{}')"
         )
-    store = Store(db)
-    assert store.load_transcript("old") == []
-    store.append_transcript("old", [{"role": "user", "text": "hi"}])
-    assert store.list_conversations()[0]["id"] == "old"
+    store = Store(TEST_URL)
+    try:
+        assert store.applied == [v for v, _ in migration_files()]
+        assert store.load_transcript("old") == []
+        store.append_transcript("old", [{"role": "user", "text": "hi"}])
+        assert store.list_conversations()[0]["id"] == "old"
+        assert store.migrate() == []  # recorded in schema_migrations: nothing runs twice
+    finally:
+        store.close()
+    assert make_store().applied  # a fresh database gets every migration
 
 
 def test_history_endpoints_and_draft_decision_note(http: tuple[TestClient, FakeClient]) -> None:
@@ -618,3 +629,179 @@ def test_delete_is_refused_while_a_turn_runs(store: Store, monkeypatch: pytest.M
     with agent.lock_for(cid):
         assert client.delete(f"/api/v1/conversations/{cid}").status_code == 409
     assert client.delete(f"/api/v1/conversations/{cid}").status_code == 204
+
+
+def test_store_needs_a_reachable_postgres(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    with pytest.raises(RuntimeError, match="DATABASE_URL is required"):
+        Store.from_env()
+    with pytest.raises(ValueError, match="postgres"):
+        Store("data/promo_advisor.db")
+    # An unreachable server fails at startup, not on the first chat.
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@127.0.0.1:1/none")
+    with pytest.raises(ConnectionError, match="cannot connect"):
+        Store.from_env()
+
+
+def test_approved_draft_starts_campaign_and_human_applies_changes(
+    http: tuple[TestClient, FakeClient],
+) -> None:
+    client, _ = http
+    client.post("/api/v1/auth/login", json={"password": "test-password"})
+    cid = client.post("/api/v1/conversations").json()["id"]
+    assert client.get(f"/api/v1/conversations/{cid}/campaign").status_code == 404
+
+    res = client.post(f"/api/v1/conversations/{cid}/messages", json={"text": "chốt plan"})
+    draft = [json.loads(x) for x in res.text.splitlines() if x][-2]["state"]["draft"]
+    client.post(f"/api/v1/drafts/{draft['draft_id']}/approve", json={})
+
+    view = client.get(f"/api/v1/conversations/{cid}/campaign", params={"day": 7}).json()
+    assert view["campaign"]["status"] == "running" and view["day"] == 7
+
+    listed = client.get("/api/v1/campaigns").json()
+    assert [r["conversation_id"] for r in listed] == [cid]
+    row = listed[0]
+    assert row["status"] == "running" and row["draft_id"] == draft["draft_id"]
+    assert row["budget_vnd"] == 10_000_000 and row["primary"]["voucher_type"]
+    assert row["started_at"] and row["applied_count"] == 0
+    assert "WEAK_SEGMENT" in {s["key"] for s in view["monitor"]["suggestions"]}
+    assert all("hour_histogram" not in d for d in view["replay"]["days"])
+    assert [lvl["key"] for lvl in view["data_levels"]] == ["campaign", "momo_txn", "total_revenue"]
+
+    url = f"/api/v1/conversations/{cid}/campaign/actions"
+    narrowed = client.post(url, json={"action": "narrow", "day": 7}).json()
+    assert narrowed["entry"]["label"] == "Ngừng gửi cho nhóm dùng ít"
+    assert not any("narrow" in s["actions"] for s in narrowed["monitor"]["suggestions"])
+
+    boosted = client.post(url, json={"action": "boost", "day": 7}).json()
+    e = boosted["entry"]
+    assert e["after"]["cost_per_redeem_vnd"] > e["before"]["cost_per_redeem_vnd"]
+    assert boosted["projection"] == e["after"]
+
+    assert client.post(url, json={"action": "apply_estimate", "day": 7}).status_code == 409
+    assert client.post(url, json={"action": "drop_table", "day": 7}).status_code == 409
+    assert (
+        client.post(url, json={"action": "pause", "day": 8}).json()["campaign"]["status"]
+        == "paused"
+    )
+    assert client.post(url, json={"action": "boost", "day": 8}).status_code == 409
+    client.post(url, json={"action": "resume", "day": 8})
+    ended = client.post(url, json={"action": "end", "day": 9}).json()
+    assert ended["campaign"]["status"] == "ended" and ended["day"] == 14
+    assert ended["monitor"]["suggestions"] == []
+    assert client.post(url, json={"action": "resume", "day": 9}).status_code == 409
+    assert client.get("/api/v1/campaigns", params={"status": "running"}).json() == []
+    ended_rows = client.get("/api/v1/campaigns", params={"status": "ended"}).json()
+    assert ended_rows[0]["applied_count"] == 5
+    assert client.get("/api/v1/campaigns", params={"status": "bogus"}).status_code == 422
+
+    state = client.get(f"/api/v1/conversations/{cid}").json()["state"]
+    assert [a["action"] for a in state["campaign"]["applied"]] == [
+        "narrow",
+        "boost",
+        "pause",
+        "resume",
+        "end",
+    ]
+
+
+def test_catalog_serves_shared_ui_copy(http: tuple[TestClient, FakeClient]) -> None:
+    client, _ = http
+    client.post("/api/v1/auth/login", json={"password": "test-password"})
+    cat = client.get("/api/v1/catalog").json()
+    assert cat["ui"]["copy"]["modes"] == {"merchant": "Chủ quán", "internal": "Nội bộ"}
+    assert cat["ui"]["flow"]["agent_can_approve"] is False
+    winback = next(o for o in cat["objectives"] if o["code"] == "winback")
+    assert "active" in winback["exclude_buckets"]
+
+
+def test_config_page_edits_rules_without_touching_the_kit(
+    http: tuple[TestClient, FakeClient],
+) -> None:
+    from app import kit
+
+    client, _ = http
+    client.post("/api/v1/auth/login", json={"password": "test-password"})
+    kit_monitor = (kit.KIT_KNOWLEDGE / "monitor.yaml").read_text("utf-8")
+    cfg = client.get("/api/v1/config").json()
+    fields = {f["path"]: f for tab in cfg["tabs"] for f in tab["fields"]}
+    f = fields["monitor.yaml:thresholds.min_day"]
+    assert f["value"] == 2 and f["default"] == 2 and f["kind"] == "number"
+    assert f["help"] == "bắt đầu đánh giá từ ngày này"
+    assert fields["flow.yaml:agent_can_approve"]["locked"] is True
+    assert "objectives/winback.yaml:voucher_rules.effective_discount_pct.0" in fields
+
+    put = lambda changes: client.put("/api/v1/config", json={"changes": changes})  # noqa: E731
+    # rejected: locked, unknown, wrong type, negative, non-integer for an integer
+    assert put([{"path": "flow.yaml:agent_can_approve", "value": True}]).status_code == 422
+    assert put([{"path": "common.yaml:objectives", "value": 1}]).status_code == 422
+    assert put([{"path": "monitor.yaml:automation.auto_pause", "value": 1}]).status_code == 422
+    assert put([{"path": "monitor.yaml:thresholds.pace_low", "value": -1}]).status_code == 422
+    assert put([{"path": "monitor.yaml:thresholds.min_day", "value": 1.5}]).status_code == 422
+    assert client.get("/api/v1/config").json()["history"] == []
+
+    res = put(
+        [
+            {"path": "monitor.yaml:thresholds.min_day", "value": 1},
+            {"path": "monitor.yaml:automation.auto_pause", "value": True},
+        ]
+    ).json()
+    assert len(res["changed"]) == 2
+    fields = {f["path"]: f for tab in res["tabs"] for f in tab["fields"]}
+    assert fields["monitor.yaml:thresholds.min_day"]["changed"] is True
+    assert res["history"][0]["before"] in (2, False)
+
+    # the rules the tools read changed; the vendored kit did not
+    assert (kit.KIT_KNOWLEDGE / "monitor.yaml").read_text("utf-8") == kit_monitor
+    assert kit.ui_config()["thresholds"]["min_day"] == 1
+    rp = kit.fetch_campaign_performance("REPLAY_BM_01", 1)
+    assert [s["key"] for s in kit.monitor_campaign(rp, [])["suggestions"]] != ["WAITING"]
+
+    reset = put([{"path": "monitor.yaml:thresholds.min_day", "value": None}]).json()
+    assert reset["changed"][0]["reset"] is True
+    assert kit.ui_config()["thresholds"]["min_day"] == 2
+    assert len(reset["history"]) == 3
+
+
+def test_every_approved_draft_is_a_campaign_including_older_ones(
+    http: tuple[TestClient, FakeClient], store: Store
+) -> None:
+    from app import campaign
+
+    client, _ = http
+    client.post("/api/v1/auth/login", json={"password": "test-password"})
+    cid = client.post("/api/v1/conversations").json()["id"]
+    res = client.post(f"/api/v1/conversations/{cid}/messages", json={"text": "chốt plan"})
+    first = [json.loads(x) for x in res.text.splitlines() if x][-2]["state"]["draft"]
+    client.post(f"/api/v1/drafts/{first['draft_id']}/approve", json={})
+
+    # a second plan approved in the same conversation is a second campaign, and the current one
+    _, state = store.load_conversation(cid)
+    payload = store.get_draft(first["draft_id"])["payload"]
+    second = store.create_draft(cid, payload, "brief 2")
+    client.post(f"/api/v1/drafts/{second['draft_id']}/approve", json={})
+    rows = client.get("/api/v1/campaigns").json()
+    assert [r["draft_id"] for r in rows] == [second["draft_id"], first["draft_id"]]
+    assert [r["is_current"] for r in rows] == [True, False]
+    assert all(r["available"] and r["status"] == "running" for r in rows)
+
+    # each campaign keeps its own status
+    url = f"/api/v1/conversations/{cid}/campaign/actions"
+    client.post(url, json={"action": "end", "day": 3, "draft_id": first["draft_id"]})
+    view = client.get(
+        f"/api/v1/conversations/{cid}/campaign", params={"draft_id": first["draft_id"]}
+    ).json()
+    assert view["campaign"]["status"] == "ended" and view["is_current"] is False
+    assert client.get(f"/api/v1/conversations/{cid}/campaign").json()["campaign"]["status"] == (
+        "running"
+    )
+
+    # a draft approved before campaigns existed (old state shape) gets one on startup
+    cid2 = store.create_conversation("anthropic")
+    old = store.create_draft(cid2, payload, "brief old")
+    store.decide_draft(old["draft_id"], "approved", None)
+    assert campaign.backfill(store) == 1
+    assert campaign.backfill(store) == 0
+    assert old["draft_id"] in {r["draft_id"] for r in client.get("/api/v1/campaigns").json()}
+    legacy = {"campaign": {**campaign.start({}, "D-LEGACY"), "status": "paused"}}
+    assert campaign.get(legacy)["status"] == "paused" and legacy["campaign_current"] == "D-LEGACY"

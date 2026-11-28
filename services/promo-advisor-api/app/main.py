@@ -1,16 +1,14 @@
 import asyncio
 import json
 import logging
-import os
 from collections.abc import Iterator
-from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, status
 from fastapi.responses import PlainTextResponse, StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictBool, StrictFloat, StrictInt
 
-from app import kit
+from app import campaign, kit, knowledge
 from app.agent import Agent, public_state
 from app.auth import load_auth_settings, require_session
 from app.auth import router as auth_router
@@ -39,6 +37,28 @@ class CodeLabel(BaseModel):
     label: str
 
 
+class ObjectiveOption(CodeLabel):
+    include_buckets: list[str] = []
+    exclude_buckets: list[str] = []
+
+
+class ConfigChange(BaseModel):
+    path: str = Field(min_length=3, max_length=200)
+    # null resets the field to the kit default
+    value: StrictBool | StrictInt | StrictFloat | None
+
+
+class ConfigUpdateRequest(BaseModel):
+    changes: list[ConfigChange] = Field(min_length=1, max_length=200)
+
+
+class CampaignActionRequest(BaseModel):
+    action: str = Field(min_length=1, max_length=40)
+    day: int = Field(ge=1, le=90)
+    # which campaign of the conversation (an approved draft); default: the current one
+    draft_id: str | None = Field(default=None, max_length=40)
+
+
 class CatalogMerchant(BaseModel):
     merchant_id: str
     merchant_name: str
@@ -51,10 +71,11 @@ class CatalogMerchant(BaseModel):
 class CatalogResponse(BaseModel):
     industries: list[CodeLabel]
     scales: list[str]
-    objectives: list[CodeLabel]
+    objectives: list[ObjectiveOption]
     districts: dict[str, list[str]]
     age_groups: list[str]
     merchants: list[CatalogMerchant]
+    ui: dict[str, Any]
 
 
 class DataTableInfo(BaseModel):
@@ -111,7 +132,12 @@ def create_app(store: Store | None = None, agent: Agent | None = None) -> FastAP
     # Fails fast at startup when APP_PASSWORD is missing.
     app.state.auth = load_auth_settings()
     app.state.login_lock = asyncio.Lock()
-    store = store or Store(Path(os.environ.get("DATA_DIR", "data")) / "promo_advisor.db")
+    # Postgres at DATABASE_URL (required); migrations run here; fails fast when the DB is unreachable.
+    store = store or Store.from_env()
+    log.info("storage: postgres · migrations applied now: %s", store.applied or "none")
+    # Drafts approved before campaigns existed get their campaign now (idempotent).
+    if added := campaign.backfill(store):
+        log.info("campaigns: started %d for previously approved drafts", added)
     agent = agent or Agent(store)
 
     @app.get("/health")
@@ -129,8 +155,23 @@ def create_app(store: Store | None = None, agent: Agent | None = None) -> FastAP
 
     @protected.get("/catalog", response_model=CatalogResponse)
     def get_catalog() -> CatalogResponse:
+        knowledge.ensure_current(store)
         # Form choices from the kit (mock merchants are simulated data, not real merchants).
         return CatalogResponse.model_validate(kit.catalog())
+
+    @protected.get("/config")
+    def get_config() -> dict[str, Any]:
+        # Agent rules: kit knowledge/*.yaml defaults + overrides saved from the Cấu hình page.
+        return knowledge.view(store)
+
+    @protected.put("/config")
+    def update_config(body: ConfigUpdateRequest) -> dict[str, Any]:
+        try:
+            changed = knowledge.apply_changes(store, [(c.path, c.value) for c in body.changes])
+        except knowledge.ConfigError as e:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from None
+        log.info("config: %d field(s) changed", len(changed))
+        return {**knowledge.view(store), "changed": changed}
 
     # Read-only viewer over the kit's CSVs (team mock data, the same files the tools read).
     def table_or_404(name: str) -> tuple[list[str], list[list[str]]]:
@@ -221,6 +262,61 @@ def create_app(store: Store | None = None, agent: Agent | None = None) -> FastAP
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
 
+    def state_or_404(cid: str) -> dict[str, Any]:
+        loaded = store.load_conversation(cid)
+        if loaded is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "conversation not found")
+        return loaded[1]
+
+    @protected.get("/conversations/{cid}/campaign")
+    def get_campaign(
+        cid: str,
+        day: int | None = Query(default=None, ge=1, le=90),
+        draft_id: str | None = Query(default=None, max_length=40),
+    ) -> dict[str, Any]:
+        state = state_or_404(cid)
+        knowledge.ensure_current(store)
+        try:
+            return campaign.view(state, day, draft_id)
+        except campaign.CampaignError as e:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, str(e)) from None
+        except kit.KitError as e:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from None
+
+    @protected.post("/conversations/{cid}/campaign/actions")
+    def campaign_action(cid: str, body: CampaignActionRequest) -> dict[str, Any]:
+        # Human-only (update_campaign): the agent only suggests and estimates.
+        lock = agent.lock_for(cid)
+        if not lock.acquire(blocking=False):
+            raise HTTPException(status.HTTP_409_CONFLICT, "conversation is busy")
+        try:
+            state = state_or_404(cid)
+            knowledge.ensure_current(store)
+            try:
+                entry = campaign.act(state, body.action, body.day, body.draft_id)
+            except campaign.CampaignError as e:
+                raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from None
+            except kit.KitError as e:
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from None
+            store.save_state(cid, state)
+            store.append_transcript(cid, [{"role": "user", "text": f"Áp dụng: {entry['label']}"}])
+            return {**campaign.view(state, body.day, body.draft_id), "entry": entry}
+        finally:
+            lock.release()
+
+    @protected.get("/campaigns")
+    def list_campaigns(
+        status_filter: str | None = Query(
+            default=None,
+            alias="status",
+            pattern="^(running|paused|ended|pending_approval|rejected)$",
+        ),
+    ) -> list[dict[str, Any]]:
+        # One row per draft: approved ones are campaigns, the rest are drafts awaiting (or refused)
+        # approval. A deleted conversation's drafts stay listed as unavailable.
+        rows = [campaign.summary(d, conv) for d, conv in store.drafts_with_conversations()]
+        return [r for r in rows if not status_filter or r["status"] == status_filter]
+
     @protected.get("/drafts/{draft_id}")
     def get_draft(draft_id: str) -> dict[str, Any]:
         try:
@@ -231,16 +327,28 @@ def create_app(store: Store | None = None, agent: Agent | None = None) -> FastAP
     def decide(draft_id: str, decision: str, note: str | None) -> dict[str, Any]:
         # Human-only: these endpoints are not exposed to the agent as tools.
         try:
+            cid = store.get_draft(draft_id)["conversation_id"]
+        except DraftNotFound:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "draft not found") from None
+        lock = agent.lock_for(cid)
+        if not lock.acquire(blocking=False):
+            raise HTTPException(status.HTTP_409_CONFLICT, "conversation is busy")
+        try:
             draft = store.decide_draft(draft_id, decision, note)
             label = "Duyệt" if decision == DRAFT_APPROVED else "Từ chối"
-            store.append_transcript(
-                draft["conversation_id"], [{"role": "user", "text": f"{label} {draft_id}"}]
-            )
+            store.append_transcript(cid, [{"role": "user", "text": f"{label} {draft_id}"}])
+            loaded = store.load_conversation(cid)
+            if decision == DRAFT_APPROVED and loaded is not None:
+                # An approved draft starts the (simulated) campaign.
+                campaign.start(loaded[1], draft_id)
+                store.save_state(cid, loaded[1])
             return draft
         except DraftNotFound:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "draft not found") from None
         except DraftAlreadyDecided:
             raise HTTPException(status.HTTP_409_CONFLICT, "draft already decided") from None
+        finally:
+            lock.release()
 
     @protected.post("/drafts/{draft_id}/approve")
     def approve_draft(draft_id: str, body: DecisionRequest) -> dict[str, Any]:

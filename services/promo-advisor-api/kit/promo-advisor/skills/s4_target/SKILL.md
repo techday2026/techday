@@ -31,6 +31,7 @@ Thiếu input không chặn flow: script dùng fallback và ghi warning (xem b�
 ```bash
 python scripts/s4_target.py --profile <s1.json> --options <s3.json> \
     [--location "Hồ Chí Minh|Quận 3"] [--ages "[2]. 18 - 22 y/o,[3]. 23 - 26 y/o"] [--gender female] \
+    [--custom-relations never --custom-habit same --custom-near-only] \
     [--source mock|bq] --out <s4.json>
 ```
 
@@ -57,6 +58,12 @@ Mọi ngưỡng và hệ số nằm ở `knowledge/target.yaml`; không hardcode
    - `recommended`: ít segment nhất (theo `priority`) đủ capacity ≥ 1,2 × demand. Segment cuối chỉ **lấy mẫu vừa đủ** (`sampled: true`).
    - `broad`: mọi segment hợp lệ.
 6. **expected_redeem** = min(demand của S3, capacity). `reach_score` trả lại S3 làm thành phần điểm `reach`.
+7. **Tệp tự chọn (v3.1, tuỳ chọn)**: khi có `--custom-relations`, mỗi phương án có thêm `targeting.custom` (cùng schema `target_set`), output có `custom_dims`.
+   - `--custom-relations active,lapsed,dormant,never`: nhóm theo quan hệ với quán; `never` = `never_vertical` + `never_other`.
+   - `--custom-habit same`: với `never`, chỉ lấy `never_vertical` (có thói quen cùng ngành). `all` (mặc định) lấy cả hai.
+   - `--custom-near-only`: `never_*` chỉ lấy user có vị trí GPS (giống `narrow`).
+   - Tuổi/giới/khu vực dùng lại `--ages`, `--gender`, `--location` ("Tỉnh|Quận A;Quận B").
+   - Không thay đổi narrow / recommended / broad. Custom chọn đủ mọi nhóm được phép + `habit=all` thì trùng `broad` (`tests/run_custom_target_tests.py`).
 
 ## Cảnh báo
 
@@ -73,15 +80,17 @@ Mỗi warning có `code / message / impact / fix / workaround`. Không warning n
 | DEMOGRAPHIC_ASSUMED_INDEPENDENT | Có lọc tuổi/giới ở mode mock | Chạy `--source bq` để có số đo trực tiếp |
 | CONSENT_UNVERIFIED | Luôn bật | Xác nhận nghĩa `is_consent` với owner view |
 | MOCK_SOURCE | `--source mock` | Chạy bq trước khi duyệt thật |
+| CUSTOM_CAPACITY_LT_DEMAND | Tệp tự chọn không hấp thụ hết expected redeem | Mở rộng tệp hoặc giảm stock |
+| CUSTOM_POOL_TOO_NARROW | Tệp tự chọn < 1.000 người | Nới khu vực / bộ lọc |
+| CUSTOM_OUTSIDE_PLAYBOOK | Tệp tự chọn có nhóm playbook loại trừ (vd winback + khách đang mua) | Bỏ nhóm đó hoặc đổi mục tiêu |
+| CUSTOM_EMPTY | Tệp tự chọn không còn nhóm nào có người | Chọn thêm nhóm |
 
 ## Trình bày cho người dùng
 
-Khi dùng trong hội thoại, sau khi chạy script thì trả lời bằng tiếng Việt:
+Theo mục "Cách trình bày" của `SKILL.md` gốc và `knowledge/ui_copy.yaml` (v3.1):
 
-1. Một câu tóm tắt cho phương án `recommended`: phát cho ai, bao nhiêu người, dự kiến bao nhiêu lượt, cost.
-2. Bảng 3 phương án: phương án | segment | pool | capacity | redeem | cost.
-3. Bảng cảnh báo: vấn đề | ảnh hưởng | cách sửa | cách chạy tiếp.
-4. Nguồn số (mock/bq, snapshot_date) và các giả định.
+- Chế độ Chủ quán: một câu kết luận (nhắm tới khoảng bao nhiêu người, dự kiến bao nhiêu lượt dùng) + bước tiếp theo. Panel hiện gợi ý theo 6 tiêu chí, 2 lựa chọn nhanh (Ít người, chắc khách / Nhiều người, phủ rộng), bộ tự chọn và thanh "Quá ít — Vừa — Quá rộng" (capacity / demand). Không dùng tên segment hay mã cảnh báo.
+- Chế độ Nội bộ: bảng phương án | segment | pool | capacity | redeem | cost; bảng cảnh báo; nguồn số (mock/bq, snapshot_date) và giả định.
 
 Chỉ trả số tổng hợp. Segment < 100 hiển thị "<100". Không xuất danh sách agent_id: tệp thật do tool 4 tạo sau khi duyệt.
 

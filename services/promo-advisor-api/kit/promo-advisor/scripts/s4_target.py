@@ -8,6 +8,9 @@ Input:
   --ages      "[2]. 18 - 22 y/o,[3]. 23 - 26 y/o"   (tuỳ chọn)
   --gender    male|female                           (tuỳ chọn)
   --source    mock (mặc định) | bq
+  --custom-relations  active,lapsed,dormant,never   (v3.1, tuỳ chọn: thêm tệp "custom" do người dùng tự chọn)
+  --custom-habit      all | same                    (với never: same = chỉ người có thói quen cùng ngành)
+  --custom-near-only                                (never_* chỉ lấy user có vị trí GPS)
   --out       file JSON output (schemas/s4_target_output.schema.json)
 
 Mọi ngưỡng / hệ số đọc từ knowledge/target.yaml. Chỉ dùng thư viện chuẩn + pyyaml.
@@ -284,6 +287,71 @@ def run_option(opt, objective_pb, segs, gps_share, cfg, ws_global):
             "warnings": ws}
 
 
+
+# ---------------------------------------------------------------------------
+# Tệp tự chọn (v3.1): người dùng chọn quan hệ với quán, thói quen, chỉ người gần quán
+# Cùng công thức evaluate_set; không thay đổi narrow / recommended / broad.
+# ---------------------------------------------------------------------------
+CUSTOM_RELATIONS = ("active", "lapsed", "dormant", "never")
+
+
+def parse_custom(args):
+    if not args.custom_relations:
+        return None
+    rel = [r.strip() for r in args.custom_relations.split(",") if r.strip()]
+    bad = [r for r in rel if r not in CUSTOM_RELATIONS]
+    if bad:
+        raise SystemExit(f"--custom-relations không hợp lệ: {bad}. Hợp lệ: {list(CUSTOM_RELATIONS)}")
+    return {"relations": rel, "habit": args.custom_habit, "near_only": bool(args.custom_near_only)}
+
+
+def custom_segments(dims, cfg):
+    names = []
+    for r in dims["relations"]:
+        if r == "never":
+            names += ["never_vertical"] if dims["habit"] == "same" else ["never_vertical", "never_other"]
+        else:
+            names.append(r)
+    return sorted(set(names), key=lambda n: cfg["segments"][n]["priority"])
+
+
+def run_custom(opt, objective_pb, segs, gps_share, cfg, dims):
+    ws = []
+    elig = opt.get("eligibility") or objective_pb["eligibility"]
+    outside = [r for r in dims["relations"] if r in set(elig.get("exclude_buckets", []))]
+    if outside:
+        warn(ws, "CUSTOM_OUTSIDE_PLAYBOOK", f"Tệp tự chọn có nhóm playbook không khuyến nghị: {outside}",
+             "Bỏ các nhóm này hoặc đổi mục tiêu",
+             impact="Voucher có thể đi tới người không đúng mục tiêu (vd giảm giá cho khách vốn đã mua)")
+    names = [n for n in custom_segments(dims, cfg) if segs.get(n, 0) > 0]
+    usage = opt.get("usage_limit_per_user") or 1
+    if isinstance(usage, list):
+        usage = max(usage)
+    demand = opt["vc_stock"] * opt["expected_rr"]
+    pool, cap, detail = evaluate_set(names, segs, cfg, usage, gps_share, dims["near_only"])
+    er = min(demand, cap)
+    out = {"segments": names, "pool": pool, "capacity": round(cap, 1),
+           "expected_redeem": int(round(er)), "expected_cost": int(round(er * opt["effective_discount"])),
+           "reach_score": round(min(1.0, cap / (demand * cfg["reach_score"]["full_score_ratio"])) if demand else 0, 3),
+           "segment_detail": detail}
+    gr = cfg["guardrails"]
+    if not names:
+        warn(ws, "CUSTOM_EMPTY", "Tệp tự chọn không còn nhóm nào có người", "Chọn thêm nhóm khách",
+             impact="Không phát được voucher")
+    elif cap < gr["capacity_vs_demand_min"] * demand:
+        max_stock = math.floor(cap / opt["expected_rr"]) if opt["expected_rr"] else 0
+        warn(ws, "CUSTOM_CAPACITY_LT_DEMAND",
+             f"Tệp tự chọn chỉ hấp thụ ~{cap:.0f} lượt < expected redeem {demand:.0f}",
+             f"Mở rộng tệp hoặc giảm stock xuống ≤ {max_stock}",
+             impact="Ngân sách không tiêu hết")
+    if names and pool < gr["min_pool"]:
+        warn(ws, "CUSTOM_POOL_TOO_NARROW", f"Tệp tự chọn {pool} < {gr['min_pool']}", "Nới khu vực hoặc bộ lọc",
+             impact="Số đo dao động lớn")
+    for d in detail:
+        if 0 < d["pool"] < gr["min_segment_display"]:
+            d["pool_display"] = f"<{gr['min_segment_display']}"
+    return out, ws
+
 # ---------------------------------------------------------------------------
 def main():
     ap = argparse.ArgumentParser()
@@ -293,6 +361,10 @@ def main():
     ap.add_argument("--ages")
     ap.add_argument("--gender", choices=["male", "female"])
     ap.add_argument("--source", choices=["mock", "bq"], default="mock")
+    ap.add_argument("--custom-relations", help="v3.1 tệp tự chọn: active,lapsed,dormant,never")
+    ap.add_argument("--custom-habit", choices=["all", "same"], default="all",
+                    help="với never: all = mọi người chưa mua, same = chỉ người có thói quen cùng ngành")
+    ap.add_argument("--custom-near-only", action="store_true", help="never_* chỉ lấy user có vị trí GPS")
     ap.add_argument("--out")
     args = ap.parse_args()
 
@@ -329,6 +401,12 @@ def main():
     segs, gps_share = build_segments(profile, area, demo, cfg, ws)
 
     results = [run_option(o, pb, segs, gps_share, cfg, ws) for o in s3["options"]]
+    custom = parse_custom(args)
+    if custom:
+        for r, o in zip(results, s3["options"]):
+            cset, cws = run_custom(o, pb, segs, gps_share, cfg, custom)
+            r.setdefault("targeting", {})["custom"] = cset
+            r["warnings"] += cws
 
     out = {
         "step": "s4_target",
@@ -340,6 +418,7 @@ def main():
         "snapshot_date": area.get("snapshot_date"),
         "location": loc,
         "demographic": demo_applied or None,
+        "custom_dims": custom,
         "area": {"eligible": area["eligible"], "eligible_gps": area["eligible_gps"],
                  "vertical": area["vertical"], "verticals": cfg["industry_verticals"][industry]},
         "segments": segs,

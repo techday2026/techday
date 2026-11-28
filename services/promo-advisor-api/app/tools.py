@@ -1,4 +1,4 @@
-"""Agent tools (tool_contract.json v3) on top of the DA kit.
+"""Agent tools (tool_contract.json v3, plus the v3.2 monitor / estimate tools) on top of the DA kit.
 
 Numbers always come from the kit; this module only validates input, keeps per-conversation state
 (latest plan / target / replay / draft) and shapes results. The model never passes large JSON
@@ -9,7 +9,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from app import kit
+from app import campaign, kit
 from app.store import Store
 
 Objective = Literal[
@@ -20,8 +20,10 @@ Objective = Literal[
     "offpeak_traffic",
     "push_new_product",
 ]
-TargetSet = Literal["narrow", "recommended", "broad"]
+TargetSet = Literal["narrow", "recommended", "broad", "custom"]
+Relation = Literal["active", "lapsed", "dormant", "never"]
 AGE_GROUPS = tuple(kit.age_groups())
+MONITOR_ACTIONS = tuple(kit.monitor_actions())
 
 
 class _Input(BaseModel):
@@ -108,11 +110,66 @@ class TargetInput(_Input):
         default=None, description="chỉ khi người dùng lọc tuổi"
     )  # type: ignore[valid-type]
     gender: Literal["male", "female"] | None = None
+    custom_relations: list[Relation] | None = Field(
+        default=None,
+        min_length=1,
+        description=(
+            "v3.1, chỉ khi người dùng TỰ CHỌN đối tượng: quan hệ với quán. Thêm tệp 'custom' cạnh"
+            " narrow/recommended/broad. 'Không gửi cho khách đang mua' = bỏ 'active'."
+        ),
+    )
+    custom_habit: Literal["all", "same"] = Field(
+        default="all",
+        description="với 'never': same = chỉ người hay mua cùng ngành, all = mọi người chưa mua",
+    )
+    custom_near_only: bool = Field(
+        default=False, description="chỉ người đang ở gần quán (theo vị trí điện thoại)"
+    )
 
 
 class ReplayInput(_Input):
     campaign_id: str = Field(default="REPLAY_BM_01", max_length=50)
     through_day: int = Field(default=7, ge=1, le=30)
+
+
+class MonitorInput(ReplayInput):
+    done: list[Literal[MONITOR_ACTIONS]] = Field(  # type: ignore[valid-type]
+        default_factory=list,
+        description="hành động người dùng đã áp dụng cho chương trình, để không đề xuất lại",
+    )
+    status: Literal["running", "paused", "ended"] = "running"
+
+
+class VoucherChange(_Input):
+    discount_amount: float | None = Field(default=None, gt=0, description="mức giảm mới VND")
+    min_spend: float | None = Field(default=None, ge=0, description="đơn tối thiểu mới VND")
+
+
+class EstimateInput(ReplayInput):
+    budget_mul: float | None = Field(
+        default=None, gt=0, le=10, description="hệ số ngân sách, vd 1.1 khi 'tăng ngân sách 10%'"
+    )
+    budget: float | None = Field(
+        default=None, gt=0, le=10_000_000_000, description="ngân sách mới VND"
+    )
+    voucher: VoucherChange | None = None
+    margin_pct: float | None = Field(
+        default=None,
+        gt=0,
+        le=1,
+        description="tiền lời mỗi đơn 0-1 nếu người dùng đã nói; bỏ trống thì lấy từ plan",
+    )
+
+    def change(self) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        if self.budget is not None:
+            out["budget"] = self.budget
+        elif self.budget_mul is not None:
+            out["budget_mul"] = self.budget_mul
+        voucher = self.voucher.model_dump(exclude_none=True) if self.voucher else {}
+        if voucher:
+            out["voucher"] = voucher
+        return out
 
 
 class DraftInput(_Input):
@@ -151,6 +208,20 @@ TOOL_SPECS: list[tuple[str, str, type[_Input]]] = [
         "Replay N ngày đầu của campaign mô phỏng (mock REPLAY_BM_01): forecast vs actual, signals,"
         " warnings để chẩn đoán.",
         ReplayInput,
+    ),
+    (
+        "monitor_campaign",
+        "v3.2, chương trình đang chạy: đọc kết quả tới ngày through_day (server tự replay) và trả đề"
+        " xuất chỉnh theo knowledge/monitor.yaml (title, why, effect, actions). Chỉ đề xuất: người"
+        " bấm áp dụng; truyền done = hành động đã áp dụng.",
+        MonitorInput,
+    ),
+    (
+        "estimate_campaign_change",
+        "v3.2: người dùng muốn chỉnh chương trình đang chạy (ngân sách, mức giảm, đơn tối thiểu)."
+        " Trả trước / sau (lượt dùng/ngày, cả kỳ, chi phí, chi phí mỗi lượt, ngày hết ngân sách) và"
+        " warnings. Không áp dụng gì. Câu mơ hồ ('tăng 10%') thì hỏi lại trước khi gọi.",
+        EstimateInput,
     ),
     (
         "create_campaign_draft",
@@ -414,7 +485,15 @@ class ToolRunner:
         if not plan:
             raise ToolError("chưa có plan: gọi design_plan trước")
         location = a.location or self.state.get("target_location_input")
-        out = kit.suggest_target(plan, location, a.ages, a.gender)
+        out = kit.suggest_target(
+            plan,
+            location,
+            a.ages,
+            a.gender,
+            a.custom_relations,
+            a.custom_habit,
+            a.custom_near_only,
+        )
         reach = {}
         for src, opt in zip(_options(plan), out.get("options", []), strict=False):
             key = src["design_key"]
@@ -434,6 +513,32 @@ class ToolRunner:
         out = kit.fetch_campaign_performance(a.campaign_id, a.through_day)
         self.state["replay"] = out
         return _model_view_replay(out)
+
+    def _replay_for(self, a: ReplayInput) -> dict[str, Any]:
+        """The latest replay when it matches, else a fresh one (also kept as the latest)."""
+        rp = self.state.get("replay")
+        if rp and rp["campaign_id"] == a.campaign_id and rp["through_day"] == a.through_day:
+            return rp
+        rp = kit.fetch_campaign_performance(a.campaign_id, a.through_day)
+        self.state["replay"] = rp
+        return rp
+
+    def _monitor_campaign(self, a: MonitorInput) -> dict[str, Any]:
+        done = sorted({*a.done, *campaign.applied_actions(self.state)})
+        status = (campaign.get(self.state) or {}).get("status") or a.status
+        out = kit.monitor_campaign(self._replay_for(a), done, status)
+        self.state["monitor"] = out
+        return out
+
+    def _estimate_campaign_change(self, a: EstimateInput) -> dict[str, Any]:
+        change = a.change()
+        if not change:
+            raise ToolError("chưa có thay đổi: truyền budget, budget_mul hoặc voucher")
+        margin = a.margin_pct if a.margin_pct is not None else campaign.margin_of(self.state)
+        camp = campaign.current(self.state, a.campaign_id, margin)
+        out = kit.estimate_campaign_change(camp, self._replay_for(a), change)
+        self.state["estimate"] = out
+        return out
 
     def _create_campaign_draft(self, a: DraftInput) -> dict[str, Any]:
         plan = self.state.get("plan")
@@ -456,6 +561,11 @@ class ToolRunner:
                 raise ToolError(f"không có phương án {a.option_id} trong plan")
             secondary = None
         target_opt = target["options"][0]
+        if a.target_set not in (target_opt.get("targeting") or {}):
+            raise ToolError(
+                f"chưa có tệp {a.target_set}: gọi suggest_target"
+                + (" với custom_relations" if a.target_set == "custom" else "")
+            )
         assumptions = list(a.assumptions)
         assumptions += [f"Trường giả định theo ngành: {f}" for f in plan.get("assumed_fields", [])]
         assumptions += target.get("assumptions", [])

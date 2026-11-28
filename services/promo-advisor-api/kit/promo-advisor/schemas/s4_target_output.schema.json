@@ -20,6 +20,15 @@
       }
     },
     "demographic": { "type": ["object", "null"] },
+    "custom_dims": {
+      "type": ["object", "null"],
+      "description": "v3.1: tiêu chí tệp tự chọn (null nếu không dùng --custom-relations)",
+      "properties": {
+        "relations": { "type": "array", "items": { "enum": ["active", "lapsed", "dormant", "never"] } },
+        "habit": { "enum": ["all", "same"] },
+        "near_only": { "type": "boolean" }
+      }
+    },
     "area": { "type": "object", "description": "User eligible của khu vực (đã qua base_filter của target.yaml)" },
     "segments": {
       "type": "object",
@@ -44,7 +53,8 @@
             "properties": {
               "narrow":      { "$ref": "#/$defs/target_set" },
               "recommended": { "$ref": "#/$defs/target_set" },
-              "broad":       { "$ref": "#/$defs/target_set" }
+              "broad":       { "$ref": "#/$defs/target_set" },
+              "custom":      { "$ref": "#/$defs/target_set", "description": "v3.1: chỉ có khi gọi với --custom-relations" }
             }
           },
           "warnings": { "type": "array", "items": { "$ref": "#/$defs/warning" } }

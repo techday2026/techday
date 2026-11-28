@@ -16,22 +16,39 @@ Python FastAPI service. App factory in `app/main.py`, tests in `tests/`. Listens
   incl. the district aggregate). Update it by copying a new kit drop over it; `tests/test_kit.py` runs the
   kit's own test scripts. Never hardcode its thresholds in `app/`.
 - `app/kit.py` wraps the scripts; `app/tools.py` exposes the five tools of `kit/promo-advisor/tool_contract.json`
-  with pydantic-validated input and per-conversation state; `app/agent.py` runs the tool loop
-  (system prompt = kit SKILL.md + sub-skills) and streams NDJSON events to the web.
+  plus the kit v3.2 tools `monitor_campaign` (`scripts/monitor.py`) and `estimate_campaign_change`
+  (`scripts/estimate_change.py`), with pydantic-validated input and per-conversation state; `app/agent.py` runs
+  the tool loop (system prompt = kit SKILL.md + sub-skills + `knowledge/ui_copy.yaml`, `monitor.yaml`,
+  `flow.yaml`) and streams NDJSON events to the web. `suggest_target` takes the v3.1 `custom_*` fields for a
+  user-picked audience (`targeting.custom`). Both v3.2 tools only estimate / suggest; nothing applies a change.
 - `app/llm.py` holds the LLM backends (`LLM_PROVIDER=anthropic|openai`): wire format, streaming and error
   messages per provider (OpenAI uses the Responses API, stateless with encrypted reasoning items in history).
   History is stored in the provider's format, so switching provider needs a new conversation.
-- Numbers come only from tools. Drafts are written to SQLite (`DATA_DIR`) as `pending_approval`; only the
+- Storage (`app/store.py`): PostgreSQL only, `DATABASE_URL` required (fails fast when unset or unreachable),
+  through a psycopg connection pool. `?` is a parameter, `?j` a JSON parameter (`jsonb`).
+- Schema changes are numbered files in `migrations/` (`0004_<what>.sql`), applied in order at startup and
+  recorded in `schema_migrations` (an advisory lock keeps instances from racing). Never edit an applied file;
+  add a new one, idempotent where it can be (`IF NOT EXISTS`).
+- Campaigns: every approved draft is one (`state["campaigns"][draft_id]`, `app/campaign.py`); only the
+  human-only `/conversations/{id}/campaign/actions` endpoint changes them. `GET /campaigns` lists drafts and
+  campaigns.
+- Agent rules (Cấu hình page): `app/knowledge.py` stores overrides of the kit's `knowledge/*.yaml` in the DB
+  and writes them into a runtime copy of the kit that the scripts run from (`KIT_RUNTIME_DIR`, default a
+  temp dir); the vendored kit is never written. Only number / on-off leaves of the sections in `EDITABLE`
+  change; `flow.yaml:agent_can_approve` is locked.
+- Numbers come only from tools. Drafts are written to the DB as `pending_approval`; only the
   human-only `POST /api/v1/drafts/{id}/approve|reject` endpoints change that, never a tool.
 - Env: `LLM_PROVIDER` (default `anthropic`). Anthropic: `ANTHROPIC_API_KEY`, optional `ANTHROPIC_MODEL` /
   `ANTHROPIC_EFFORT` / `ANTHROPIC_FALLBACKS`. OpenAI: `OPENAI_API_KEY`, optional `OPENAI_MODEL` /
-  `OPENAI_REASONING_EFFORT`; `OPENAI_API=chat` + `OPENAI_BASE_URL` for Chat Completions servers (DeepSeek). Plus `DATA_DIR`. See `.env.example`.
+  `OPENAI_REASONING_EFFORT`; `OPENAI_API=chat` + `OPENAI_BASE_URL` for Chat Completions servers (DeepSeek). Plus
+  `DATABASE_URL` (Postgres, required). See `.env.example`.
 
 ## Commands
 
 - Setup: `make install` (creates `.venv`)
-- Run: `make run`
-- Test: `.venv/bin/pytest`
+- Run: `make run` (loads `.env` when present, so `DATABASE_URL` there points the local app at Postgres)
+- Test: `.venv/bin/pytest` with `TEST_DATABASE_URL` (env or `.env`): a separate Postgres database whose
+  name contains `test`; the tests drop its tables. `make ci` starts the GitHub runner's Postgres for it.
 - Lint/format: `make lint` / `make format` (ruff)
 
 ## Conventions
