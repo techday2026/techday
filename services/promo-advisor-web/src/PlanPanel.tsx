@@ -1,169 +1,153 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import {
   CONFIDENCE_LABEL,
   FIELD_LABEL,
   OBJECTIVE_LABEL,
+  SCORE_PART_LABEL,
   SEGMENT_LABEL,
+  SET_LABEL,
+  SOURCE_LABEL,
   VOUCHER_TYPE_LABEL,
+  ageLabel,
+  dec,
+  kfmt,
   num,
   pct,
   roundPool,
-  vnd,
-  voucherTitle,
+  ticketText,
+  voucherText,
 } from './format'
-import type { Field, PanelState, Plan, TargetSetName, VoucherOption, Warning } from './types'
+import InputForm from './InputForm'
+import type { Catalog, DataInfo, Field, PanelState, Replay, TargetSetName, VoucherOption, Warning } from './types'
+import { targetRow, ui, type Change, type Decided } from './workflow'
 
 type Props = {
   state: PanelState
+  catalog: Catalog | null
+  dataInfo: DataInfo | null
+  onOpenData: () => void
   busy: boolean
+  decided: Decided
+  changes: Change[] | null
   chosenTarget: TargetSetName
   onChooseTarget: (t: TargetSetName) => void
+  ages: string[]
+  gender: string
+  onFilter: (ages: string[], gender: string) => void
+  formOpen: boolean
+  onToggleForm: () => void
+  onSubmitForm: (input: Record<string, unknown>, location: string) => void
   onSend: (text: string) => void
+  onConfirmIndustry: (label: string, code: string) => void
   onDecide: (decision: 'approve' | 'reject') => void
   deciding: boolean
 }
 
-const TARGET_SETS: { key: TargetSetName; label: string; hint: string }[] = [
-  { key: 'narrow', label: 'Hẹp', hint: 'tệp nóng nhất, ít người' },
-  { key: 'recommended', label: 'Đề xuất', hint: 'cân bằng quy mô và chuyển đổi' },
-  { key: 'broad', label: 'Rộng', hint: 'phủ cả khu vực' },
-]
 const HIGHLIGHT = new Set(['MOCK_SOURCE', 'REPLAY_MOCK'])
-const PREFERENCES = [
-  { key: 'balanced', label: 'Cân bằng' },
-  { key: 'roi', label: 'Ưu tiên ROI' },
-  { key: 'growth', label: 'Ưu tiên tăng trưởng' },
-]
+const SETS: TargetSetName[] = ['narrow', 'recommended', 'broad']
+
+function industryLabel(code: string | undefined, props: Pick<Props, 'catalog' | 'state'>): string {
+  if (!code) return '—'
+  if (code === 'overall') return 'Tổng mọi ngành'
+  return (
+    props.catalog?.industries.find((i) => i.code === code)?.label ??
+    props.state.industry_resolution?.candidates.find((c) => c.industry === code)?.label ??
+    code
+  )
+}
+
+const asField = (f: unknown): Field | null => (f && typeof f === 'object' && 'source' in (f as Field) ? (f as Field) : null)
+
+function fieldText(k: string, f: Field): string {
+  const v = f.value
+  if (v == null || Array.isArray(v)) return ''
+  if (k === 'aov') return `: ${kfmt(v as number)}`
+  if (/pct|rate/.test(k)) return `: ${pct(v as number, 0)}`
+  if (typeof v === 'number') return `: ${num(v)}`
+  return `: ${String(v)}`
+}
 
 function Roles() {
   return (
-    <div className="roles card">
+    <div className="roles">
       <div>
-        <h3>Agent làm</h3>
-        <p>Hiểu yêu cầu, tra benchmark, thiết kế và chấm điểm voucher, tính tệp khách, đọc replay, soạn bản nháp.</p>
+        <span className="tag ag">Agent làm</span>
+        <b>Tính và đề xuất</b>
+        <p>Hiểu câu chat · tra benchmark · thiết kế & chấm điểm voucher · tính tệp khách · đọc replay & chẩn đoán · soạn draft</p>
       </div>
       <div>
-        <h3>Bạn quyết</h3>
-        <p>Xác nhận ngành, bổ sung thông tin, chọn ưu tiên và tệp, áp dụng đề xuất chỉnh, chốt plan, duyệt bản nháp.</p>
+        <span className="tag hu">Người quyết</span>
+        <b>Chọn và chốt</b>
+        <p>
+          Xác nhận ngành · bổ sung/sửa thông tin · chọn ưu tiên · chọn tệp · áp dụng hay bỏ đề xuất chỉnh · chốt plan ·{' '}
+          <b>duyệt draft</b>
+        </p>
       </div>
     </div>
   )
 }
 
-function Empty() {
-  return (
-    <div className="empty">
-      <b>Plan khuyến mãi sẽ hiện ở đây</b>
-      <p className="muted">Mô tả mục tiêu ở khung chat, agent sẽ gọi tool và lên plan.</p>
-      <ol className="steps">
-        <li>Hiểu yêu cầu</li>
-        <li>Benchmark ngành</li>
-        <li>Thiết kế voucher</li>
-        <li>Tệp khách</li>
-        <li>Replay 7 ngày</li>
-        <li>Bản nháp, bạn duyệt</li>
-      </ol>
-    </div>
-  )
-}
-
-function IndustryConfirm({ state, busy, onSend }: Pick<Props, 'state' | 'busy' | 'onSend'>) {
+function IndustryConfirm({ state, busy, onConfirmIndustry }: Pick<Props, 'state' | 'busy' | 'onConfirmIndustry'>) {
   const r = state.industry_resolution
   if (!r || r.status !== 'suggested') return null
-  const confirmed = state.plan?.profile.merchant.industry as Field | undefined
-  if (confirmed && confirmed.source === 'declared') return null
+  if (asField(state.plan?.profile.merchant.industry)?.source === 'declared') return null
   return (
     <section className="card attention" aria-labelledby="industry-h">
-      <h3 id="industry-h">Xác nhận ngành</h3>
-      <p className="muted">Ngành bạn nói chưa có trong 5 ngành của kit. Agent gợi ý ngành gần nhất, bạn chọn:</p>
+      <h3 id="industry-h">
+        Xác nhận ngành <span className="tag hu">Bạn quyết</span>
+      </h3>
+      <p className="muted">Ngành bạn nói chưa có trong benchmark. Gợi ý của tool:</p>
       <div className="quick">
-        {r.candidates.map((c) => (
-          <button
-            key={c.industry}
-            type="button"
-            className="chip"
-            disabled={busy}
-            onClick={() => onSend(`[UI] Xác nhận ngành: ${c.label} (${c.industry})`)}
-          >
-            {c.label} <span className="muted-inline">· {c.reason}</span>
+        {r.candidates.map((c, i) => (
+          <button key={c.industry} type="button" className="chip" disabled={busy} onClick={() => onConfirmIndustry(c.label, c.industry)}>
+            {c.label}
+            {i === 0 ? ' (gợi ý)' : ''}
           </button>
         ))}
-        <button
-          type="button"
-          className="chip neutral"
-          disabled={busy}
-          onClick={() => onSend('[UI] Không ngành nào đúng: dùng benchmark tổng mọi ngành (overall)')}
-        >
-          Không ngành nào đúng
+        <button type="button" className="chip neutral" disabled={busy} onClick={() => onConfirmIndustry('Tổng mọi ngành', 'overall')}>
+          Không ngành nào hợp → benchmark tổng
         </button>
       </div>
     </section>
   )
 }
 
-function fieldChips(plan: Plan) {
-  const entries = Object.entries(plan.profile.business).filter(([k]) => k in FIELD_LABEL)
-  return entries.map(([k, f]) => {
-    const cls = f.source === 'declared' || f.source === 'data' ? 'chip-ok' : f.source === 'industry_default' ? 'chip-assumed' : 'chip-missing'
-    const mark = cls === 'chip-ok' ? '✓' : cls === 'chip-assumed' ? '≈' : '?'
-    return (
-      <span key={k} className={`field-chip ${cls}`}>
-        {mark} {FIELD_LABEL[k]}
-      </span>
-    )
-  })
-}
-
-function InfoForm({ busy, onSend }: Pick<Props, 'busy' | 'onSend'>) {
-  const [aov, setAov] = useState('')
-  const [margin, setMargin] = useState('')
-  const [stores, setStores] = useState('')
-  function submit(e: FormEvent) {
-    e.preventDefault()
-    const parts = []
-    if (aov) parts.push(`AOV ${aov}đ`)
-    if (margin) parts.push(`margin ${margin}%`)
-    if (stores) parts.push(`${stores} cửa hàng`)
-    if (parts.length) onSend(`[UI] Bổ sung thông tin: ${parts.join(', ')}. Tính lại plan và cho biết khác gì bản trước.`)
-  }
-  return (
-    <form className="info-form" onSubmit={submit} aria-label="Bổ sung thông tin merchant">
-      <label>
-        AOV (đ)
-        <input inputMode="numeric" value={aov} onChange={(e) => setAov(e.target.value.replace(/[^\d]/g, ''))} />
-      </label>
-      <label>
-        Margin (%)
-        <input inputMode="numeric" value={margin} onChange={(e) => setMargin(e.target.value.replace(/[^\d.]/g, ''))} />
-      </label>
-      <label>
-        Số cửa hàng
-        <input inputMode="numeric" value={stores} onChange={(e) => setStores(e.target.value.replace(/[^\d]/g, ''))} />
-      </label>
-      <button type="submit" className="secondary" disabled={busy || !(aov || margin || stores)}>
-        Cập nhật plan
-      </button>
-    </form>
-  )
-}
-
-function PlanHeader({ state, busy, onSend }: Pick<Props, 'state' | 'busy' | 'onSend'>) {
+function Header(props: Props) {
+  const { state, changes, onToggleForm } = props
   const plan = state.plan!
   const pv = plan.plan_version_inputs
+  const pf = plan.profile
   const c = plan.input_completeness_pct
   const tone = c >= 75 ? 'good' : c >= 50 ? 'mid' : 'low'
+  const name = asField(pf.merchant.merchant_name)?.value as string | null
+  const loc = state.target?.location
+  const fields: [string, Field][] = []
+  for (const k of ['merchant_name', 'industry', 'scale', 'region', 'branch_count']) {
+    const f = asField(pf.merchant[k])
+    if (f) fields.push([k, f])
+  }
+  for (const k of ['aov', 'margin_pct', 'repeat_rate_30d', 'peak_hours', 'offpeak_hours', 'monthly_txn', 'monthly_users']) {
+    const f = asField(pf.business[k])
+    if (f) fields.push([k, f])
+  }
+  for (const [k, f] of Object.entries(pf.customers ?? {})) fields.push([k, f])
+
   return (
     <section className="card" aria-labelledby="plan-h">
       <div className="plan-head">
-        <div>
+        <div className="plan-title">
           <h2 id="plan-h">
             Plan v{state.plan_version} · {OBJECTIVE_LABEL[pv.objective] ?? pv.objective}
           </h2>
-          <p className="muted">
-            {pv.industry} · {pv.scale} · ngân sách {vnd(pv.budget_vnd)} · {pv.days ?? '—'} ngày ·{' '}
-            {PREFERENCES.find((p) => p.key === pv.preference)?.label}
+          <p className="muted-inline">
+            {name ?? 'Merchant'} · {industryLabel(pv.industry, props)} ({plan.industry_resolution?.status ?? state.industry_resolution?.status}
+            {asField(pf.merchant.industry)?.source === 'declared' ? ', đã xác nhận' : ''}) · {pv.scale} · ngân sách {kfmt(pv.budget_vnd)} ·{' '}
+            {pv.days ?? '—'} ngày
+            {loc?.city ? ` · ${loc.city}${loc.districts?.length ? ` – ${loc.districts.join(', ')}` : ''}` : ''} · ưu tiên {pv.preference}
+            {pv.min_spend_factor != null && pv.min_spend_factor !== 1 ? ` · min_spend_factor ${dec(pv.min_spend_factor, 2)}` : ''} ·{' '}
+            {pf.mode === 'internal' ? 'merchant nội bộ (data)' : 'merchant tự khai'}
           </p>
         </div>
         <div className="completeness">
@@ -175,69 +159,125 @@ function PlanHeader({ state, busy, onSend }: Pick<Props, 'state' | 'busy' | 'onS
             <i style={{ width: `${Math.min(100, c)}%` }} />
           </div>
           <p className="muted-inline">
-            Đo mức thông tin bạn đã cung cấp, không phải chất lượng dự báo · confidence <b>{CONFIDENCE_LABEL[plan.confidence]}</b>
+            Không phải độ chính xác dự báo · Confidence dự báo:{' '}
+            <span className={`clab ${plan.confidence}`}>{CONFIDENCE_LABEL[plan.confidence]}</span>
+            {plan.confidence_score != null && ` (${plan.confidence_score})`}
           </p>
         </div>
       </div>
-      <div className="fields">{fieldChips(plan)}</div>
-      <p className="muted-inline">✓ bạn cung cấp · ≈ giả định theo trung bình ngành · ? còn thiếu</p>
-      {state.plan_changes.length > 0 && (
+      <ul className="fields" aria-label="Thông tin merchant theo nguồn">
+        {fields.map(([k, f]) => {
+          const mark = f.source === 'declared' || f.source === 'data' ? '✓' : f.source === 'industry_default' ? '≈' : '○'
+          const value = k === 'industry' && typeof f.value === 'string' ? `: ${industryLabel(f.value, props)}` : fieldText(k, f)
+          return (
+            <li key={k} className={`fd ${f.source}`} title={SOURCE_LABEL[f.source]}>
+              {mark} {FIELD_LABEL[k] ?? k}
+              {value}
+            </li>
+          )
+        })}
+      </ul>
+      <p className="muted-inline">
+        ✓ người dùng khai / từ data · ≈ trung bình ngành · ○ chưa có —{' '}
+        <button type="button" className="link" onClick={onToggleForm}>
+          sửa thông tin
+        </button>
+      </p>
+      {changes && (
         <div className="changes">
-          <b>Thay đổi so với v{state.plan_version - 1}</b>
+          <b>Thay đổi so với bản trước</b>
           <ul>
-            {state.plan_changes.map((ch) => (
-              <li key={ch.field}>
-                {ch.field}: {ch.before} → <b>{ch.after}</b>
-              </li>
-            ))}
+            {changes.length === 0 ? (
+              <li>Không đổi số so với bản trước</li>
+            ) : (
+              changes.map((ch) => (
+                <li key={ch.label}>
+                  {ch.label}: {ch.before} → <b>{ch.after}</b>
+                </li>
+              ))
+            )}
           </ul>
         </div>
       )}
-      <InfoForm busy={busy} onSend={onSend} />
     </section>
   )
 }
 
-function BenchmarkCard({ state }: Pick<Props, 'state'>) {
-  const b = state.benchmark
-  if (!b) return null
-  return (
-    <section className="card" aria-labelledby="bm-h">
-      <h3 id="bm-h">
-        <span className="n">1</span>Benchmark ngành <span className="badge">dữ liệu mô phỏng</span>
-      </h3>
-      <div className="kpis">
-        <Kpi label="Campaign tham chiếu" value={num(b.n_campaigns)} hint={b.peer_group} />
-        <Kpi label="Tỷ lệ dùng (redeem/stock)" value={pct(b.redeem_rate)} />
-        <Kpi label="Chi phí / lượt" value={vnd(b.cost_per_redeem_vnd)} />
-        <Kpi label="GMV / chi phí" value={`${b.gmv_per_cost.toFixed(1).replace('.', ',')}×`} />
-      </div>
-      {!b.sample_ok && <p className="note">Mẫu nhỏ, đã nới nhóm so sánh (fallback {b.peer_fallback_level}).</p>}
-    </section>
-  )
-}
-
-function Kpi({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function Kpi({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: 'ok' | 'bad' }) {
   return (
     <div className="kpi">
       <div className="kpi-label">{label}</div>
-      <div className="kpi-value">{value}</div>
+      <div className={`kpi-value ${tone ?? ''}`}>{value}</div>
       {hint && <div className="kpi-hint">{hint}</div>}
     </div>
   )
 }
 
-function Voucher({ o, label }: { o: VoucherOption; label: string }) {
+function SectionTitle({ n, title, tool, human }: { n: number; title: string; tool?: string; human?: string }) {
   return (
-    <div className={`voucher ${o.role === 'primary' ? 'primary-voucher' : ''}`}>
+    <h3 id={`s${n}-h`}>
+      <span className="n">{n}</span>
+      {title}
+      {tool && <span className="tool">{tool}</span>}
+      {human && <span className="tag hu">{human}</span>}
+    </h3>
+  )
+}
+
+function BenchmarkCard({ state }: Pick<Props, 'state'>) {
+  const b = state.benchmark ?? state.plan?.benchmark
+  if (!b) return null
+  return (
+    <section className="card" aria-labelledby="s1-h">
+      <SectionTitle n={1} title="Benchmark ngành" tool="get_industry_benchmark" />
+      <div className="kpis">
+        <Kpi
+          label="Campaign so sánh"
+          value={num(b.n_campaigns)}
+          hint={`${b.sample_ok ? 'đủ mẫu' : 'thiếu mẫu'}${b.peer_fallback_level ? ` · fallback cấp ${b.peer_fallback_level}` : ''}`}
+        />
+        <Kpi label="RR (redeem/stock)" value={pct(b.redeem_rate)} />
+        <Kpi label="Chi phí / lượt" value={kfmt(b.cost_per_redeem_vnd)} />
+        <Kpi label="GMV / chi phí" value={`${dec(b.gmv_per_cost, 2)}×`} hint={`AOV nhóm so sánh ${kfmt(b.aov_vnd)}`} />
+      </div>
+      <p className="muted-inline sub">
+        Nhóm so sánh: {b.peer_group}
+        {b.by_voucher_type?.map((x) => ` · ${VOUCHER_TYPE_LABEL[x.voucher_type] ?? x.voucher_type} ${pct(x.redeem_rate)} (n=${x.n})`)}
+        {b.excluded ? ` · ${b.excluded}` : ''}
+      </p>
+    </section>
+  )
+}
+
+const scoreTone = (s: number) => (s >= 80 ? 'good' : s >= 65 ? 'mid' : 'low')
+
+function Voucher({ o, label, confidence }: { o: VoucherOption; label: string; confidence: string }) {
+  const primary = o.role === 'primary'
+  return (
+    <div className={`voucher ${primary ? 'primary-voucher' : ''}`}>
       <div className="voucher-role">
-        {label} · {Math.round(o.budget_share * 100)}% ngân sách ({vnd(o.budget_vnd)})
+        {label} · {Math.round(o.budget_share * 100)}% ngân sách ({kfmt(o.budget_vnd)})
       </div>
-      <div className="voucher-title">{voucherTitle(o)}</div>
-      <div className="muted-inline">
-        {VOUCHER_TYPE_LABEL[o.voucher_type]} · đơn tối thiểu {vnd(o.min_spend)} · điểm {o.score}
+      <div className="vt">
+        <div className={`ticket ${primary ? '' : 'sec'}`} aria-hidden="true">
+          {ticketText(o)}
+          <small>{o.voucher_type === 'fixed_amount' ? 'FIXED' : '% CAP'}</small>
+        </div>
+        <div className="vt-body">
+          <b>{VOUCHER_TYPE_LABEL[o.voucher_type]}</b>
+          {o.voucher_scope === 'product' && <span className="pill">theo sản phẩm</span>}
+          <div className="muted-inline">
+            {voucherText(o)}
+            {o.usage_limit_per_user != null && ` · tối đa ${o.usage_limit_per_user} lần/người`}
+            {o.duration_days != null && ` · ${o.duration_days} ngày`}
+          </div>
+        </div>
+        <div className={`ring ${scoreTone(o.score)}`} aria-label={`Điểm ${Math.round(o.score)}`}>
+          {Math.round(o.score)}
+          <small>điểm</small>
+        </div>
       </div>
-      <div className="mini">
+      <div className="mini six">
         <div>
           Stock<b>{num(o.vc_stock)}</b>
         </div>
@@ -245,243 +285,285 @@ function Voucher({ o, label }: { o: VoucherOption; label: string }) {
           RR dự kiến<b>{pct(o.expected_rr)}</b>
         </div>
         <div>
-          Lượt dự kiến<b>{num(o.expected_redeems)}</b>
+          Lượt dùng<b>{num(o.expected_redeems)}</b>
         </div>
         <div>
-          Chi phí<b>{vnd(o.expected_cost_vnd)}</b>
+          Chi phí dự kiến<b>{kfmt(o.expected_cost_vnd)}</b>
+        </div>
+        <div>
+          Giảm thực tế<b>{pct(o.effective_discount_pct)}</b>
+        </div>
+        <div>
+          GMV / chi phí<b>{o.gmv_per_cost != null ? `${dec(o.gmv_per_cost, 2)}×` : '—'}</b>
         </div>
       </div>
-      <div className="muted-inline">RR: {o.rr_basis}</div>
+      <div className="muted-inline">
+        RR: {o.rr_basis} · confidence <span className={`clab ${confidence}`}>{CONFIDENCE_LABEL[confidence]}</span>
+      </div>
+      {o.score_parts && (
+        <div className="bars int">
+          {Object.entries(o.score_parts).map(([k, v]) => (
+            <div key={k} className="score-row">
+              <span>{SCORE_PART_LABEL[k] ?? k}</span>
+              <div className="bar">
+                <i style={{ width: `${v * 100}%` }} />
+              </div>
+              <b>{v.toFixed(2)}</b>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
 
-function VoucherCard({ state, busy, onSend }: Pick<Props, 'state' | 'busy' | 'onSend'>) {
+function VoucherCard({ state }: Pick<Props, 'state'>) {
   const plan = state.plan!
-  const alts = plan.options.filter(
-    (o) => o.design_key !== plan.primary.design_key && o.design_key !== plan.secondary?.design_key,
-  )
   return (
-    <section className="card" aria-labelledby="vc-h">
-      <h3 id="vc-h">
-        <span className="n">2</span>Voucher đề xuất
-      </h3>
+    <section className="card" aria-labelledby="s2-h">
+      <SectionTitle n={2} title="Voucher đề xuất" tool="design_plan" />
       <div className="grid2">
-        <Voucher o={plan.primary} label="Voucher chính" />
-        {plan.secondary && <Voucher o={plan.secondary} label="Voucher phụ" />}
+        <Voucher o={plan.primary} label="Voucher chính" confidence={plan.confidence} />
+        {plan.secondary && <Voucher o={plan.secondary} label="Voucher phụ" confidence={plan.confidence} />}
       </div>
-      {alts.length > 0 && (
+      {plan.options.length > 0 && (
         <div className="table-wrap">
           <table>
-            <caption>Phương án khác đã cân nhắc (cùng toàn bộ ngân sách)</caption>
+            <caption>Phương án khác (100% ngân sách)</caption>
             <thead>
               <tr>
-                <th>Phương án</th>
-                <th>Điểm</th>
-                <th>RR</th>
-                <th>Lượt</th>
+                <th>Voucher</th>
+                <th className="num">Điểm</th>
+                <th className="num">RR</th>
+                <th className="num">Lượt dùng</th>
               </tr>
             </thead>
             <tbody>
-              {alts.map((o) => (
+              {plan.options.map((o) => (
                 <tr key={o.option_id}>
-                  <td>
-                    {o.option_id}. {voucherTitle(o)}, đơn từ {vnd(o.min_spend)}
-                  </td>
-                  <td>{o.score}</td>
-                  <td>{pct(o.expected_rr)}</td>
-                  <td>{num(o.expected_redeems)}</td>
+                  <td>{voucherText(o)}</td>
+                  <td className="num">{o.score}</td>
+                  <td className="num">{pct(o.expected_rr)}</td>
+                  <td className="num">{num(o.expected_redeems)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
-      <div className="controls" role="group" aria-label="Ưu tiên và what-if">
-        {PREFERENCES.map((p) => (
-          <button
-            key={p.key}
-            type="button"
-            className={`chip ${plan.plan_version_inputs.preference === p.key ? 'active' : 'neutral'}`}
-            aria-pressed={plan.plan_version_inputs.preference === p.key}
-            disabled={busy || plan.plan_version_inputs.preference === p.key}
-            onClick={() => onSend(`[UI] Đổi ưu tiên sang "${p.label}" (preference=${p.key}), tính lại plan.`)}
-          >
-            {p.label}
-          </button>
-        ))}
-        <button
-          type="button"
-          className="chip neutral"
-          disabled={busy}
-          onClick={() => onSend('[UI] What-if: giảm ngân sách 30%, tính lại plan và so với bản trước.')}
-        >
-          What-if: ngân sách −30%
-        </button>
-      </div>
-    </section>
-  )
-}
-
-function TargetCard({ state, busy, onSend, chosenTarget, onChooseTarget }: Omit<Props, 'onDecide' | 'deciding'>) {
-  const t = state.target
-  if (!t) {
-    return (
-      <section className="card" aria-labelledby="tg-h">
-        <h3 id="tg-h">
-          <span className="n">3</span>Tệp khách
-        </h3>
-        <p className="muted">Chưa tính tệp khách.</p>
-        <button type="button" className="secondary" disabled={busy} onClick={() => onSend('[UI] Tính tệp khách cho plan hiện tại.')}>
-          Tính tệp khách
-        </button>
-      </section>
-    )
-  }
-  const opt = t.options[0]
-  const loc = [t.location.city, ...(t.location.districts ?? [])].filter(Boolean).join(' · ')
-  return (
-    <section className="card" aria-labelledby="tg-h">
-      <h3 id="tg-h">
-        <span className="n">3</span>Tệp khách · {loc || 'cả tỉnh'}
-        {t.estimate_source === 'mock' && <span className="badge">aggregate theo quận · snapshot {t.snapshot_date}</span>}
-      </h3>
-      {state.target_stale && (
-        <p className="note" role="status">
-          Plan đã đổi sau lần tính tệp này.{' '}
-          <button type="button" className="link" disabled={busy} onClick={() => onSend('[UI] Tính lại tệp khách cho plan mới.')}>
-            Tính lại tệp
-          </button>
+      {plan.weights_used && (
+        <p className="muted-inline int">
+          Trọng số:{' '}
+          {Object.entries(plan.weights_used)
+            .map(([k, v]) => `${SCORE_PART_LABEL[k] ?? k} ${Math.round(v * 100)}%`)
+            .join(' · ')}
         </p>
       )}
-      <div className="segments">
-        {Object.entries(t.segments).map(([k, v]) => (
-          <span key={k} className="field-chip">
-            {SEGMENT_LABEL[k] ?? k}: <b>{roundPool(v)}</b>
-          </span>
-        ))}
-      </div>
-      <fieldset className="target-sets">
-        <legend>Bạn chọn tệp cho voucher chính</legend>
-        {TARGET_SETS.map(({ key, label, hint }) => {
-          const s = opt.targeting[key]
-          return (
-            <label key={key} className={`target-set ${chosenTarget === key ? 'on' : ''}`}>
-              <input type="radio" name="target-set" value={key} checked={chosenTarget === key} onChange={() => onChooseTarget(key)} />
-              <span className="target-name">
-                {label} <span className="muted-inline">· {hint}</span>
-              </span>
-              <span className="mini">
-                <span>
-                  Số người<b>{roundPool(s.pool)}</b>
-                </span>
-                <span>
-                  Capacity<b>{roundPool(s.capacity)}</b>
-                </span>
-                <span>
-                  Lượt dự kiến<b>{num(s.expected_redeem)}</b>
-                </span>
-                <span>
-                  Chi phí<b>{vnd(s.expected_cost)}</b>
-                </span>
-              </span>
-              <span className="muted-inline">{s.segments.map((x) => SEGMENT_LABEL[x] ?? x).join(' + ')}</span>
-            </label>
-          )
-        })}
-      </fieldset>
-      <p className="muted-inline">Chỉ hiện số tổng hợp, làm tròn tới trăm. Không xuất danh sách user.</p>
     </section>
   )
 }
 
-function Forecast({ state }: Pick<Props, 'state'>) {
-  const plan = state.plan!
-  const budget = plan.plan_version_inputs.budget_vnd
-  return (
-    <section className="card" aria-labelledby="fc-h">
-      <h3 id="fc-h">
-        <span className="n">4</span>Ngân sách & dự báo
-      </h3>
-      <div className="kpis">
-        <Kpi label="Lượt dùng voucher" value={num(plan.totals.redeems)} />
-        <Kpi label="Chi phí dự kiến" value={vnd(plan.totals.cost_vnd)} hint={`/ ${vnd(budget)}`} />
-        <Kpi label="GMV ước tính" value={vnd(plan.totals.gmv_vnd)} hint="số lượt × giỏ tối thiểu" />
-        <Kpi label="Confidence" value={CONFIDENCE_LABEL[plan.confidence]} hint="ước tính từ benchmark" />
-      </div>
-      <p className="muted-inline">GMV ở đây không phải doanh thu tăng thêm.</p>
-    </section>
-  )
-}
+function TargetCard(props: Props) {
+  const { state, busy, chosenTarget, onChooseTarget, catalog, onSend } = props
+  const t = state.target
+  const [ages, setAges] = useState<string[]>(props.ages)
+  const [gender, setGender] = useState(props.gender)
+  const toggleAge = (a: string) => setAges((xs) => (xs.includes(a) ? xs.filter((x) => x !== a) : [...xs, a]))
 
-function ReplayCard({ state, busy, onSend }: Pick<Props, 'state' | 'busy' | 'onSend'>) {
-  const r = state.replay
   return (
-    <section className="card" aria-labelledby="rp-h">
-      <h3 id="rp-h">
-        <span className="n">5</span>Replay 7 ngày {r?.data_origin === 'mock' && <span className="badge strong">mô phỏng</span>}
-      </h3>
-      {!r ? (
+    <section className="card" aria-labelledby="s3-h">
+      <SectionTitle n={3} title="Tệp khách" tool="suggest_target" human="Bạn chọn" />
+      {!t ? (
         <>
-          <p className="muted">Chạy thử 7 ngày đầu trên campaign mô phỏng cùng ngành để xem tín hiệu và chẩn đoán.</p>
-          <button type="button" className="secondary" disabled={busy} onClick={() => onSend('[UI] Mô phỏng 7 ngày đầu (replay), chẩn đoán và đề xuất chỉnh.')}>
-            Mô phỏng 7 ngày
+          <p className="muted">Chưa tính tệp.</p>
+          <button type="button" className="secondary" disabled={busy} onClick={() => onSend(ui.computeTarget())}>
+            Tính tệp khách
           </button>
         </>
       ) : (
         <>
-          <div className="kpis">
-            <Kpi label={`Dự báo đến ngày ${r.through_day}`} value={num(r.forecast_vs_actual.redeems_forecast)} />
-            <Kpi label="Thực tế (mô phỏng)" value={num(r.forecast_vs_actual.redeems_actual)} />
-            <Kpi label="Chênh lệch" value={`${r.forecast_vs_actual.delta_pct}%`} />
-            <Kpi label="Ngân sách đã dùng" value={`${r.signals.budget_used_pct}%`} />
-          </div>
-          <div className="days" aria-label="Lượt dùng theo ngày">
-            {r.days.map((d) => {
-              const max = Math.max(...r.days.map((x) => x.redeems), 1)
-              return (
-                <div key={d.day} className="day">
-                  <i style={{ height: `${(d.redeems / max) * 100}%` }} />
-                  <span>N{d.day}</span>
-                  <b>{d.redeems}</b>
-                </div>
-              )
-            })}
-          </div>
+          <p className="muted-inline">
+            Khu vực: {t.location.city ?? '—'}
+            {t.location.districts?.length ? ` – ${t.location.districts.join(', ')}` : ' (cả tỉnh)'}
+            {t.location.source && ` · nguồn vị trí: ${t.location.source}`}
+            {t.estimate_source === 'mock' && ` · aggregate theo quận, snapshot ${t.snapshot_date}`}
+          </p>
+          {state.target_stale && (
+            <p className="note" role="status">
+              Plan đã đổi sau lần tính tệp này.{' '}
+              <button type="button" className="link" disabled={busy} onClick={() => onSend(ui.computeTarget())}>
+                Tính lại tệp
+              </button>
+            </p>
+          )}
           <div className="table-wrap">
             <table>
-              <caption>Chuyển đổi theo segment (lũy kế)</caption>
               <thead>
                 <tr>
                   <th>Segment</th>
-                  <th>Gửi</th>
-                  <th>Dùng</th>
-                  <th>Tỷ lệ</th>
+                  <th className="num">Số người</th>
                 </tr>
               </thead>
               <tbody>
-                {r.signals.segments.map((s) => (
-                  <tr key={s.segment}>
-                    <td>{SEGMENT_LABEL[s.segment] ?? s.segment}</td>
-                    <td>{s.delivery < 100 ? '<100' : num(s.delivery)}</td>
-                    <td>{num(s.redeems)}</td>
-                    <td>{pct(s.conv_rate)}</td>
+                {Object.entries(t.segments).map(([k, v]) => (
+                  <tr key={k}>
+                    <td>{SEGMENT_LABEL[k] ?? k}</td>
+                    <td className="num">{v === 0 ? '0' : roundPool(v)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <p className="muted-inline">{r.forecast_vs_actual.method}</p>
-          <div className="controls" role="group" aria-label="Quyết định sau replay">
-            <button type="button" className="primary" disabled={busy} onClick={() => onSend('[UI] Áp dụng đề xuất chỉnh của agent sau replay: tính lại plan và tệp.')}>
-              Áp dụng đề xuất
-            </button>
-            <button type="button" className="secondary" disabled={busy} onClick={() => onSend('[UI] Giữ nguyên plan, không áp dụng đề xuất.')}>
-              Giữ nguyên
+          <div className="ctl" role="group" aria-label="Lọc tệp khách">
+            <span className="tag hu">Bạn lọc</span>
+            {(catalog?.age_groups ?? []).map((a) => (
+              <label key={a} className="check">
+                <input type="checkbox" checked={ages.includes(a)} onChange={() => toggleAge(a)} /> {ageLabel(a)}
+              </label>
+            ))}
+            <label className="visually-hidden" htmlFor="gender-select">
+              Giới tính
+            </label>
+            <select id="gender-select" value={gender} onChange={(e) => setGender(e.target.value)}>
+              <option value="">Mọi giới</option>
+              <option value="male">Nam</option>
+              <option value="female">Nữ</option>
+            </select>
+            <button type="button" className="secondary small" disabled={busy} onClick={() => props.onFilter(ages, gender)}>
+              Tính lại tệp
             </button>
           </div>
+          <div className="sets" role="group" aria-label="Chọn tệp cho voucher chính">
+            {SETS.map((k) => {
+              const r = targetRow(state, 'P', k)
+              if (!r) return null
+              return (
+                <button key={k} type="button" className={`set ${chosenTarget === k ? 'on' : ''}`} aria-pressed={chosenTarget === k} onClick={() => onChooseTarget(k)}>
+                  <span className="set-name">
+                    <b>{SET_LABEL[k]}</b>
+                    {k === 'recommended' && <span className="tag ag">Agent gợi ý</span>}
+                  </span>
+                  <span className="big">{roundPool(r.pool)}</span>
+                  <span className="sm">người · {r.segments.map((s) => SEGMENT_LABEL[s] ?? s).join(' + ')}</span>
+                  <span className="sm">
+                    Hấp thụ ~{num(r.capacity)} lượt · dự kiến {num(r.expected_redeem)} lượt · {kfmt(r.expected_cost)} · độ phủ {r.reach_score}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+          <p className="muted-inline">Số cho voucher chính; làm tròn tới trăm, segment &lt;100 hiện "&lt;100". Không xuất danh sách user.</p>
+          {t.assumptions.length > 0 && (
+            <ul className="assumptions">
+              {t.assumptions.map((a) => (
+                <li key={a}>{a}</li>
+              ))}
+            </ul>
+          )}
         </>
       )}
+    </section>
+  )
+}
+
+function Forecast({ state, chosenTarget }: Pick<Props, 'state' | 'chosenTarget'>) {
+  const plan = state.plan!
+  const rP = targetRow(state, 'P', chosenTarget)
+  const rS = targetRow(state, 'S', chosenTarget)
+  return (
+    <section className="card" aria-labelledby="s4-h">
+      <SectionTitle n={4} title="Dự báo tổng" />
+      <div className="kpis">
+        <Kpi label="Lượt dùng (design_plan)" value={num(plan.totals.redeems)} />
+        <Kpi label="Chi phí dự kiến" value={kfmt(plan.totals.cost_vnd)} hint={`/ ${kfmt(plan.plan_version_inputs.budget_vnd)}`} />
+        <Kpi label="GMV ước tính" value={kfmt(plan.totals.gmv_vnd)} hint="lượt × giỏ tối thiểu" />
+        <Kpi
+          label={`Sau khi áp tệp ${SET_LABEL[chosenTarget]}`}
+          value={rP ? num(rP.expected_redeem + (rS?.expected_redeem ?? 0)) : '—'}
+          hint={rP ? `lượt · ${kfmt(rP.expected_cost + (rS?.expected_cost ?? 0))}` : 'chưa có tệp'}
+        />
+      </div>
+      {plan.totals.note && <p className="muted-inline sub">{plan.totals.note}</p>}
+    </section>
+  )
+}
+
+function ReplayChart({ r }: { r: Replay }) {
+  const W = 360
+  const H = 100
+  const fc = (r.plan?.forecast_redeems_total ?? 0) / Math.max(1, r.duration_days)
+  const max = Math.max(...r.days.map((d) => d.redeems), fc, 1) * 1.15
+  const bw = W / Math.max(r.duration_days, r.days.length)
+  const y = (v: number) => H - (v / max) * H
+  return (
+    <svg className="replay-chart" viewBox={`0 0 ${W} ${H + 16}`} role="img" aria-label="Lượt dùng theo ngày so với dự báo">
+      {r.days.map((d, i) => (
+        <rect key={d.day} x={i * bw + 2} y={y(d.redeems)} width={bw - 4} height={H - y(d.redeems)} rx={2} className="bar-fill">
+          <title>
+            Ngày {d.day}: {d.redeems} lượt
+          </title>
+        </rect>
+      ))}
+      {fc > 0 && (
+        <>
+          <line x1={0} x2={W} y1={y(fc)} y2={y(fc)} className="forecast-line" />
+          <text x={W - 2} y={y(fc) - 4} fontSize={9} textAnchor="end" className="forecast-text">
+            dự báo ~{Math.round(fc)}/ngày
+          </text>
+        </>
+      )}
+      {r.days.map((d, i) => (
+        <text key={d.day} x={i * bw + bw / 2} y={H + 12} fontSize={8.5} textAnchor="middle" className="axis-text">
+          {d.day}
+        </text>
+      ))}
+    </svg>
+  )
+}
+
+function ReplayCard({ state }: Pick<Props, 'state'>) {
+  const r = state.replay
+  if (!r) return null
+  const f = r.forecast_vs_actual
+  return (
+    <section className="card" aria-labelledby="s5-h">
+      <SectionTitle n={5} title={`Replay ${r.through_day} ngày`} tool="fetch_campaign_performance" />
+      <div className="kpis three">
+        <Kpi
+          label="Thực tế vs dự báo"
+          value={`${f.delta_pct > 0 ? '+' : ''}${dec(f.delta_pct)}%`}
+          hint={`${num(f.redeems_actual)} / ${num(f.redeems_forecast)} lượt`}
+          tone={f.delta_pct < 0 ? 'bad' : 'ok'}
+        />
+        <Kpi label="Ngân sách đã dùng" value={`${dec(r.signals.budget_used_pct)}%`} />
+        <Kpi label="Min spend / AOV" value={`${dec(r.signals.min_spend_over_aov, 2)}×`} />
+      </div>
+      <ReplayChart r={r} />
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Segment</th>
+              <th className="num">Phát</th>
+              <th className="num">Dùng</th>
+              <th className="num">Chuyển đổi</th>
+            </tr>
+          </thead>
+          <tbody>
+            {r.signals.segments.map((s) => (
+              <tr key={s.segment}>
+                <td>{SEGMENT_LABEL[s.segment] ?? s.segment}</td>
+                <td className="num">{s.delivery < 100 ? '<100' : num(s.delivery)}</td>
+                <td className="num">{num(s.redeems)}</td>
+                <td className="num">{pct(s.conv_rate)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="muted-inline sub">
+        {f.method} · campaign {r.campaign_id} ({r.data_origin === 'mock' ? 'mô phỏng' : r.data_origin})
+      </p>
     </section>
   )
 }
@@ -502,28 +584,50 @@ function collectWarnings(state: PanelState): Warning[] {
   })
 }
 
-function WarningsCard({ warnings }: { warnings: Warning[] }) {
+function WarningBox({ w }: { w: Warning }) {
+  return (
+    <li className={`warning ${HIGHLIGHT.has(w.code) ? 'strong' : ''}`}>
+      <div>
+        <code>{w.code}</code> {w.message}
+      </div>
+      {(w.impact || w.fix || w.workaround) && (
+        <dl className="wgrid">
+          {w.impact && (
+            <>
+              <dt>Ảnh hưởng</dt>
+              <dd>{w.impact}</dd>
+            </>
+          )}
+          {w.fix && (
+            <>
+              <dt>Cách sửa</dt>
+              <dd>{w.fix}</dd>
+            </>
+          )}
+          {w.workaround && (
+            <>
+              <dt>Chạy tiếp</dt>
+              <dd>{w.workaround}</dd>
+            </>
+          )}
+        </dl>
+      )}
+    </li>
+  )
+}
+
+function WarningsCard({ warnings, n }: { warnings: Warning[]; n: number }) {
   const shown = warnings.filter((w) => w.code !== 'CONSENT_UNVERIFIED')
   shown.sort((a, b) => Number(HIGHLIGHT.has(b.code)) - Number(HIGHLIGHT.has(a.code)))
   return (
-    <section className="card" aria-labelledby="wn-h">
-      <h3 id="wn-h">
-        <span className="n">6</span>Cảnh báo
-      </h3>
+    <section className="card" aria-labelledby={`s${n}-h`}>
+      <SectionTitle n={n} title="Cảnh báo từ tool" />
       {shown.length === 0 ? (
-        <p className="muted">Không có cảnh báo.</p>
+        <p className="note ok">Không có cảnh báo</p>
       ) : (
         <ul className="warnings">
           {shown.map((w) => (
-            <li key={`${w.code}|${w.message}`} className={HIGHLIGHT.has(w.code) ? 'warning strong' : 'warning'}>
-              <b>
-                ⚠ <code>{w.code}</code>
-              </b>{' '}
-              {w.message}
-              {w.impact && <div>Ảnh hưởng: {w.impact}</div>}
-              {w.fix && <div>Cách sửa: {w.fix}</div>}
-              {w.workaround && <div>Chạy tiếp: {w.workaround}</div>}
-            </li>
+            <WarningBox key={`${w.code}|${w.message}`} w={w} />
           ))}
         </ul>
       )}
@@ -531,86 +635,175 @@ function WarningsCard({ warnings }: { warnings: Warning[] }) {
   )
 }
 
-const DRAFT_STATUS: Record<string, string> = {
-  pending_approval: 'Chờ duyệt',
-  approved: 'Đã duyệt',
-  rejected: 'Đã từ chối',
-}
-
-function DraftCard({ state, busy, onSend, chosenTarget, onDecide, deciding }: Props) {
-  const d = state.draft
+function WhoDecides({ state, decided }: Pick<Props, 'state' | 'decided'>) {
+  const done = [
+    'Hiểu yêu cầu',
+    ...(state.benchmark || state.plan ? ['Tra benchmark ngành'] : []),
+    ...(state.plan ? ['Thiết kế & chấm điểm voucher'] : []),
+    ...(state.target ? ['Tính tệp khách'] : []),
+    ...(state.replay ? ['Đọc replay & chẩn đoán'] : []),
+    ...(state.draft ? ['Soạn draft'] : []),
+  ]
+  const human: [keyof Decided, string][] = [
+    ['industry', 'Xác nhận ngành'],
+    ['info', 'Bổ sung / sửa thông tin'],
+    ['pref', 'Chọn ưu tiên / what-if'],
+    ['tset', 'Chọn tệp khách'],
+    ['replay', 'Xem replay, áp dụng hay bỏ đề xuất'],
+    ['approve', 'Duyệt draft'],
+  ]
   return (
-    <section className="card" aria-labelledby="df-h">
-      <h3 id="df-h">
-        <span className="n">7</span>Bản nháp campaign
-        {d && <span className={`status-pill ${d.status}`}>{DRAFT_STATUS[d.status]}</span>}
-      </h3>
-      {!d ? (
-        <>
-          <p className="muted">
-            Khi bạn chốt plan, agent soạn bản nháp (lưu DB sandbox, không gọi API voucher thật). Chỉ bạn duyệt được.
-          </p>
-          <button
-            type="button"
-            className="primary"
-            disabled={busy || !state.target}
-            onClick={() => onSend(`[UI] Chốt plan hiện tại với tệp "${chosenTarget}", tạo bản nháp campaign.`)}
-          >
-            Chốt plan & tạo bản nháp
-          </button>
-          {!state.target && <p className="muted-inline">Cần tính tệp khách trước.</p>}
-        </>
-      ) : (
-        <>
-          <p className="muted-inline">
-            {d.draft_id} · tạo bởi agent lúc {new Date(d.created_at).toLocaleString('vi-VN')}
-            {d.decided_at && ` · ${d.decided_by === 'human' ? 'người' : d.decided_by} quyết lúc ${new Date(d.decided_at).toLocaleString('vi-VN')}`}
-          </p>
-          <div className="md brief">
-            <Markdown remarkPlugins={[remarkGfm]}>{d.brief_markdown}</Markdown>
-          </div>
-          {d.status === 'pending_approval' && (
-            <div className="controls" role="group" aria-label="Duyệt bản nháp">
-              <button type="button" className="primary" disabled={deciding} onClick={() => onDecide('approve')}>
-                Duyệt
-              </button>
-              <button type="button" className="secondary" disabled={deciding} onClick={() => onDecide('reject')}>
-                Từ chối
-              </button>
-              <span className="muted-inline">Agent không thể bấm nút này.</span>
-            </div>
-          )}
-        </>
-      )}
+    <section className="card" aria-labelledby="who-h">
+      <h3 id="who-h">Ai quyết gì</h3>
+      <div className="grid2">
+        <div>
+          <span className="tag ag">Agent đã làm</span>
+          <ul className="ctrl">
+            {done.map((x) => (
+              <li key={x}>
+                <span className="d" aria-hidden="true">
+                  ✓
+                </span>{' '}
+                {x}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div>
+          <span className="tag hu">Bạn quyết</span>
+          <ul className="ctrl">
+            {human.map(([k, label]) => (
+              <li key={k}>
+                <span className={decided[k] ? 'd' : 'p'} aria-hidden="true">
+                  {decided[k] ? '✓' : '○'}
+                </span>{' '}
+                {label}
+                <span className="visually-hidden">{decided[k] ? ' (đã làm)' : ' (chưa)'}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
     </section>
   )
 }
 
+const DRAFT_STATUS: Record<string, string> = {
+  pending_approval: 'Chờ duyệt',
+  approved: 'Đã duyệt (sandbox)',
+  rejected: 'Đã từ chối',
+}
+
+function DraftCard({ state, onDecide, deciding }: Pick<Props, 'state' | 'onDecide' | 'deciding'>) {
+  const d = state.draft
+  const [copied, setCopied] = useState(false)
+  if (!d) return null
+  function copy() {
+    void navigator.clipboard?.writeText(d!.brief_markdown).then(
+      () => setCopied(true),
+      () => setCopied(false),
+    )
+  }
+  return (
+    <section className="card" aria-labelledby="df-h">
+      <h3 id="df-h">
+        Bản nháp campaign <span className="tool">create_campaign_draft</span> <span className="tag hu">Bạn duyệt</span>
+        <span className={`status-pill ${d.status}`}>{DRAFT_STATUS[d.status]}</span>
+      </h3>
+      <p className="muted-inline">
+        {d.draft_id} · tạo bởi agent lúc {new Date(d.created_at).toLocaleString('vi-VN')}
+        {d.decided_at && ` · ${d.decided_by === 'human' ? 'người' : d.decided_by} quyết lúc ${new Date(d.decided_at).toLocaleString('vi-VN')}`}
+      </p>
+      <div className="md brief">
+        <Markdown remarkPlugins={[remarkGfm]}>{d.brief_markdown}</Markdown>
+      </div>
+      <div className="qr" role="group" aria-label="Duyệt bản nháp">
+        {d.status === 'pending_approval' && (
+          <>
+            <span className="qr-label">Bạn quyết</span>
+            <button type="button" className="primary" disabled={deciding} onClick={() => onDecide('approve')}>
+              Duyệt
+            </button>
+            <button type="button" className="secondary" disabled={deciding} onClick={() => onDecide('reject')}>
+              Từ chối
+            </button>
+          </>
+        )}
+        <button type="button" className="secondary" onClick={copy}>
+          {copied ? 'Đã sao chép' : 'Sao chép brief'}
+        </button>
+      </div>
+      <p className="muted-inline">Lưu trong DB sandbox của app. Không gọi API voucher production. Agent không bấm được nút Duyệt.</p>
+    </section>
+  )
+}
+
+// Same files the tools read on the server: the team's CSVs from the skill package.
+function dataLine(info: DataInfo | null): string {
+  if (!info) return 'Data: CSV của team'
+  const rows = (n: string) => num(info.tables.find((t) => t.name === n)?.rows ?? 0)
+  return `Data: CSV của team (mô phỏng) · ${rows('dim_merchant')} merchant · ${rows('campaign_history')} campaign · tool chạy trên server`
+}
+
 function PlanPanel(props: Props) {
-  const { state } = props
+  const { state, catalog, formOpen } = props
   const warnings = collectWarnings(state)
-  const consent = warnings.some((w) => w.code === 'CONSENT_UNVERIFIED')
+  const consent = warnings.find((w) => w.code === 'CONSENT_UNVERIFIED')
+  const t = state.target
   return (
     <section className="plan" aria-label="Plan panel">
-      <Roles />
-      <IndustryConfirm state={state} busy={props.busy} onSend={props.onSend} />
+      <div className="plan-top">
+        <button type="button" className={`secondary small ${formOpen ? 'on' : ''}`} aria-expanded={formOpen} onClick={props.onToggleForm}>
+          Thông tin đầu vào
+        </button>
+        <button type="button" className="secondary small" onClick={props.onOpenData} disabled={!props.dataInfo}>
+          Xem data thô
+        </button>
+        <span className="muted-inline">{dataLine(props.dataInfo)}</span>
+      </div>
+      {formOpen && (
+        <InputForm
+          key={state.plan_version}
+          catalog={catalog}
+          state={state}
+          busy={props.busy}
+          onSubmit={props.onSubmitForm}
+          onClose={props.onToggleForm}
+        />
+      )}
+      <IndustryConfirm state={state} busy={props.busy} onConfirmIndustry={props.onConfirmIndustry} />
       {!state.plan ? (
-        <Empty />
+        <>
+          <div className="empty">
+            <b>Plan khuyến mãi sẽ hiện ở đây</b>
+            <p className="muted">
+              Mô tả merchant ở khung chat, hoặc bấm <b>Thông tin đầu vào</b> để điền form.
+            </p>
+            <Roles />
+          </div>
+          <DraftCard state={state} onDecide={props.onDecide} deciding={props.deciding} />
+        </>
       ) : (
         <>
-          <PlanHeader state={state} busy={props.busy} onSend={props.onSend} />
+          <p className="banner-mock">
+            <b>DỮ LIỆU MÔ PHỎNG.</b> Merchant, campaign và replay là mock ({state.plan.source}); pool từ aggregate theo quận
+            {t?.snapshot_date ? `, snapshot ${t.snapshot_date}` : ''}. Mọi số là ước tính từ benchmark, kèm mức confidence.
+          </p>
+          <Header {...props} />
           <BenchmarkCard state={state} />
-          <VoucherCard state={state} busy={props.busy} onSend={props.onSend} />
-          <TargetCard {...props} />
-          <Forecast state={state} />
-          <ReplayCard state={state} busy={props.busy} onSend={props.onSend} />
-          <WarningsCard warnings={warnings} />
-          <DraftCard {...props} />
+          <VoucherCard state={state} />
+          <TargetCard key={`${props.ages.join()}|${props.gender}`} {...props} />
+          <Forecast state={state} chosenTarget={props.chosenTarget} />
+          <ReplayCard state={state} />
+          <WarningsCard warnings={warnings} n={state.replay ? 6 : 5} />
+          <WhoDecides state={state} decided={props.decided} />
+          <DraftCard state={state} onDecide={props.onDecide} deciding={props.deciding} />
         </>
       )}
       {consent && (
         <p className="footnote">
-          * Pool đang lọc is_consent nhưng chưa xác nhận nghĩa của cột với owner view USER_PROFILE (CONSENT_UNVERIFIED).
+          * {consent.message}
+          {consent.impact ? ` (${consent.impact})` : ''}. {consent.fix ?? 'Xác nhận với owner view USER_PROFILE.'}
         </p>
       )}
     </section>

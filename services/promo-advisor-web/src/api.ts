@@ -1,19 +1,51 @@
 import { API_BASE_URL } from './config'
-import type { AgentEvent, Draft, PanelState } from './types'
+import type { AgentEvent, Catalog, Conversation, ConversationSummary, DataInfo, DataTable, Draft } from './types'
 
 const API = `${API_BASE_URL}/api/v1`
 
 export class UnauthorizedError extends Error {}
+export class NotFoundError extends Error {}
 
 async function json<T>(res: Response): Promise<T> {
   if (res.status === 401) throw new UnauthorizedError('not authenticated')
+  if (res.status === 404) throw new NotFoundError('not found')
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   return (await res.json()) as T
 }
 
-export async function createConversation(): Promise<{ id: string; state: PanelState }> {
+export async function createConversation(): Promise<Conversation> {
   const res = await fetch(`${API}/conversations`, { method: 'POST', credentials: 'same-origin' })
   return json(res)
+}
+
+export async function getConversation(id: string): Promise<Conversation> {
+  return json(await fetch(`${API}/conversations/${encodeURIComponent(id)}`, { credentials: 'same-origin' }))
+}
+
+export async function listConversations(): Promise<ConversationSummary[]> {
+  return json(await fetch(`${API}/conversations?limit=30`, { credentials: 'same-origin' }))
+}
+
+export async function getCatalog(): Promise<Catalog> {
+  const res = await fetch(`${API}/catalog`, { credentials: 'same-origin' })
+  return json(res)
+}
+
+export async function getDataInfo(): Promise<DataInfo> {
+  return json(await fetch(`${API}/data`, { credentials: 'same-origin' }))
+}
+
+export async function getDataTable(name: string, q: string, signal?: AbortSignal): Promise<DataTable> {
+  const params = new URLSearchParams({ q, limit: '200' })
+  const res = await fetch(`${API}/data/${encodeURIComponent(name)}?${params}`, { credentials: 'same-origin', signal })
+  return json(res)
+}
+
+export async function getDataCsv(name: string): Promise<string> {
+  const res = await fetch(`${API}/data/${encodeURIComponent(name)}/csv`, { credentials: 'same-origin' })
+  if (res.status === 401) throw new UnauthorizedError('not authenticated')
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  return res.text()
 }
 
 export async function decideDraft(draftId: string, decision: 'approve' | 'reject'): Promise<Draft> {

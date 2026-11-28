@@ -29,6 +29,11 @@ export type VoucherOption = {
   expected_cost_vnd: number
   score: number
   design_key: string
+  effective_discount_pct?: number
+  gmv_per_cost?: number
+  usage_limit_per_user?: number
+  duration_days?: number
+  score_parts?: Record<string, number>
 }
 
 export type Plan = {
@@ -39,14 +44,21 @@ export type Plan = {
     budget_vnd: number
     days: number | null
     preference: string
+    min_spend_factor?: number
   }
   profile: {
+    mode?: 'internal' | 'external'
     merchant: Record<string, Field | string | null>
     business: Record<string, Field>
+    customers?: Record<string, Field>
   }
+  industry_resolution?: IndustryResolution
+  benchmark?: Benchmark
   assumed_fields: string[]
   input_completeness_pct: number
   confidence: 'high' | 'medium' | 'low'
+  confidence_score?: number
+  weights_used?: Record<string, number>
   primary: VoucherOption
   secondary: VoucherOption | null
   options: VoucherOption[]
@@ -64,6 +76,8 @@ export type Benchmark = {
   aov_vnd: number
   gmv_per_cost: number
   sample_ok: boolean
+  by_voucher_type?: { voucher_type: string; redeem_rate: number; n: number }[]
+  excluded?: string
 }
 
 export type IndustryResolution = {
@@ -87,7 +101,7 @@ export type TargetSet = {
 export type Target = {
   estimate_source: string
   snapshot_date: string | null
-  location: { city: string | null; districts: string[] | null }
+  location: { city: string | null; districts: string[] | null; source?: string }
   segments: Record<string, number>
   options: { option_id: string; vc_stock: number; targeting: Record<TargetSetName, TargetSet>; warnings: Warning[] }[]
   warnings: Warning[]
@@ -98,6 +112,7 @@ export type Replay = {
   campaign_id: string
   through_day: number
   duration_days: number
+  plan?: { forecast_redeems_total?: number }
   days: { day: number; redeems: number; cost_vnd: number; budget_used_pct: number }[]
   forecast_vs_actual: { redeems_forecast: number; redeems_actual: number; delta_pct: number; method: string }
   signals: {
@@ -106,6 +121,8 @@ export type Replay = {
     min_spend_over_aov: number
     segments: { segment: string; delivery: number; redeems: number; conv_rate: number }[]
     top_hours: number[]
+    top_hours_share_of_redeems?: number
+    projected_exhaustion_day?: number | null
   }
   warnings: Warning[]
   data_origin: 'mock' | 'real'
@@ -154,3 +171,47 @@ export const EMPTY_STATE: PanelState = {
   replay: null,
   draft: null,
 }
+
+export type CodeLabel = { code: string; label: string }
+
+export type CatalogMerchant = {
+  merchant_id: string
+  merchant_name: string
+  industry: string
+  scale: string
+  region: string
+  has_customers: boolean
+}
+
+// Form choices from the kit (GET /api/v1/catalog).
+export type Catalog = {
+  industries: CodeLabel[]
+  scales: string[]
+  objectives: CodeLabel[]
+  districts: Record<string, string[]>
+  age_groups: string[]
+  merchants: CatalogMerchant[]
+}
+
+export type DataInfo = { source: string; tables: { name: string; rows: number }[] }
+
+export type DataTable = { name: string; columns: string[]; rows: string[][]; total: number; matched: number }
+
+export type TranscriptEntry = {
+  role: 'user' | 'assistant'
+  text: string
+  trace: {
+    id: string
+    name: string
+    input?: unknown
+    ok?: boolean | null
+    summary?: string | null
+    error?: string | null
+    duration_ms?: number | null
+  }[]
+  error?: string | null
+}
+
+export type Conversation = { id: string; state: PanelState; transcript?: TranscriptEntry[] }
+
+export type ConversationSummary = { id: string; title: string; created_at: string; updated_at: string; entries: number }

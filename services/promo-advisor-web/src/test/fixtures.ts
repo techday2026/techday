@@ -1,4 +1,4 @@
-import type { PanelState, VoucherOption } from '../types'
+import type { Catalog, PanelState, VoucherOption } from '../types'
 
 const voucher = (over: Partial<VoucherOption>): VoucherOption => ({
   option_id: 'P',
@@ -106,4 +106,24 @@ export const PLAN_STATE: PanelState = {
   target_stale: false,
   replay: null,
   draft: null,
+}
+
+// Trimmed GET /api/v1/catalog (mock merchants are simulated data).
+export const CATALOG: Catalog = {
+  industries: [
+    { code: 'fnb_cafe_tea', label: 'F&B – Cafe / Trà sữa' },
+    { code: 'fnb_restaurant', label: 'F&B – Nhà hàng / Quán ăn' },
+  ],
+  scales: ['micro', 'small', 'medium', 'chain'],
+  objectives: [
+    { code: 'acquisition_new_user', label: 'Thu hút khách mới' },
+    { code: 'increase_aov', label: 'Tăng giá trị đơn hàng' },
+    { code: 'push_new_product', label: 'Đẩy sản phẩm mới' },
+  ],
+  districts: { 'Hồ Chí Minh': ['Quận 1', 'Quận 3'], 'Hà Nội': ['Cầu Giấy'] },
+  age_groups: ['[2]. 18 - 22 y/o', '[3]. 23 - 26 y/o'],
+  merchants: [
+    { merchant_id: 'M00002', merchant_name: 'Coffee Sen 002', industry: 'fnb_cafe_tea', scale: 'chain', region: 'DN', has_customers: false },
+    { merchant_id: 'M00003', merchant_name: 'Coffee Nắng 003', industry: 'fnb_cafe_tea', scale: 'small', region: 'HCM', has_customers: true },
+  ],
 }

@@ -1,17 +1,35 @@
 import { useEffect, useState } from 'react'
-import { checkSession, logout } from './auth'
+import { autoLogin, checkSession, logout, markLoggedOut } from './auth'
+import Landing from './Landing'
+import './landing.css'
 import Login from './Login'
+import { ROUTES, navigate, usePath } from './router'
 import Workspace from './Workspace'
 
 type AuthState = 'checking' | 'anonymous' | 'authenticated' | 'error'
 
+function Status({ children, error = false }: { children: string; error?: boolean }) {
+  return (
+    <main className="center">
+      <p className={error ? 'error' : 'muted'} role={error ? 'alert' : 'status'}>
+        {children}
+      </p>
+    </main>
+  )
+}
+
 function App() {
   const [auth, setAuth] = useState<AuthState>('checking')
+  const path = usePath()
 
   useEffect(() => {
     const controller = new AbortController()
     checkSession(controller.signal)
-      .then((ok) => setAuth(ok ? 'authenticated' : 'anonymous'))
+      .then(async (ok) => {
+        if (controller.signal.aborted) return
+        const authed = ok || (await autoLogin())
+        if (!controller.signal.aborted) setAuth(authed ? 'authenticated' : 'anonymous')
+      })
       .catch((err: unknown) => {
         if (!controller.signal.aborted) {
           console.error(err)
@@ -21,39 +39,43 @@ function App() {
     return () => controller.abort()
   }, [])
 
+  // Route guards: /chat needs a session, /login is skipped with one, unknown paths go home.
+  useEffect(() => {
+    const known = Object.values(ROUTES) as string[]
+    if (!known.includes(path)) navigate(ROUTES.home, { replace: true })
+    else if (path === ROUTES.chat && auth === 'anonymous') navigate(ROUTES.login, { replace: true })
+    else if (path === ROUTES.login && auth === 'authenticated') navigate(ROUTES.chat, { replace: true })
+  }, [path, auth])
+
   async function handleLogout() {
+    markLoggedOut(true)
     try {
       await logout()
     } finally {
       setAuth('anonymous')
+      navigate(ROUTES.login)
     }
   }
 
-  if (auth === 'checking') {
+  if (path === ROUTES.home) return <Landing authenticated={auth === 'authenticated'} />
+
+  if (auth === 'checking') return <Status>Đang kiểm tra đăng nhập…</Status>
+  if (auth === 'error') return <Status error>Không kết nối được máy chủ. Tải lại trang để thử lại.</Status>
+
+  if (path === ROUTES.chat && auth === 'authenticated') {
+    return <Workspace onLogout={handleLogout} onSessionExpired={() => setAuth('anonymous')} />
+  }
+  if (path === ROUTES.login && auth === 'anonymous') {
     return (
-      <main className="center">
-        <p className="muted" role="status">
-          Đang kiểm tra đăng nhập…
-        </p>
-      </main>
+      <Login
+        onSuccess={() => {
+          setAuth('authenticated')
+          navigate(ROUTES.chat)
+        }}
+      />
     )
   }
-
-  if (auth === 'error') {
-    return (
-      <main className="center">
-        <p className="error" role="alert">
-          Không kết nối được máy chủ. Tải lại trang để thử lại.
-        </p>
-      </main>
-    )
-  }
-
-  if (auth === 'anonymous') {
-    return <Login onSuccess={() => setAuth('authenticated')} />
-  }
-
-  return <Workspace onLogout={handleLogout} onSessionExpired={() => setAuth('anonymous')} />
+  return <Status>Đang chuyển trang…</Status>
 }
 
 export default App
