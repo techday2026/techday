@@ -17,7 +17,7 @@ React + TypeScript SPA built with Vite, served by nginx (`nginx.conf`, SPA fallb
   and as GitHub environment variables.
 - API calls go to `/api/...` on the same origin. nginx (`nginx.conf`) proxies them to runtime env `API_URL`
   (set in CapRover App Configs, e.g. `http://srv-captain--<api>-dev:<port>`); the container refuses to start
-  without it (`require-env.sh`). Locally Vite proxies `/api/` to `localhost:8080`. Keep `VITE_API_BASE_URL` empty.
+  without it (`require-env.sh`). Locally Vite proxies `/api/` to `localhost:8000` (promo-advisor-api). Keep `VITE_API_BASE_URL` empty.
 - Function components and hooks only; no class components.
 - Tests query by role/label (`getByRole`), not by CSS class or test id when avoidable.
 
